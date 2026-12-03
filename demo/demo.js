@@ -24,25 +24,24 @@ document.querySelector('.event-cover').style.setProperty('--event-cover', 'url("
 function render(album) {
   photos.replaceChildren();
   photoUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
-  const images = album?.photos ?? [];
+  const images = [...event.samplePhotos, ...(album?.photos ?? [])];
   byId('count').textContent = images.length === 1 ? '1 foto' : images.length + ' fotos';
-  byId('empty').hidden = images.length > 0;
-  images.forEach(({ file }, index) => {
+  images.forEach(({ file, src, alt }, index) => {
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'tile image-button';
     tile.setAttribute('aria-label', 'Ampliar foto ' + (index + 1));
     const thumbnail = document.createElement('img');
-    const url = URL.createObjectURL(file);
-    photoUrls.push(url);
+    const url = file ? URL.createObjectURL(file) : src;
+    if (file) photoUrls.push(url);
     thumbnail.src = url;
     thumbnail.alt = '';
     thumbnail.loading = 'lazy';
     tile.append(thumbnail);
     tile.addEventListener('click', () => {
-      viewerUrl = URL.createObjectURL(file);
-      viewerImage.src = viewerUrl;
-      viewerImage.alt = 'Foto ' + (index + 1) + ' del álbum';
+      viewerUrl = file ? URL.createObjectURL(file) : undefined;
+      viewerImage.src = viewerUrl ?? src;
+      viewerImage.alt = alt ?? ('Foto ' + (index + 1) + ' del álbum');
       viewer.showModal();
     });
     photos.append(tile);
@@ -51,7 +50,8 @@ function render(album) {
 
 viewer.addEventListener('close', () => {
   viewerImage.removeAttribute('src');
-  URL.revokeObjectURL(viewerUrl);
+  if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+  viewerUrl = undefined;
 });
 
 const albumReady = getAlbum(event.id).then(async album => {
@@ -118,6 +118,7 @@ for (const input of [camera, files]) {
   input.addEventListener('change', () => void addPhotos(input));
 }
 
+render();
 albumReady.then(render).catch(() => {
   status.textContent = 'No se pudo acceder al almacenamiento de este navegador.';
 });
