@@ -66,3 +66,5 @@ dialog img { width: 100%; display: block; max-height: 68vh; object-fit: contain;
   nav .button { padding: .45rem .65rem; }
   .hero { min-height: 415px; }
 }
+
+[hidden] { display: none !important; }

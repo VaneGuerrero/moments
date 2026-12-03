@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moments · Organizador</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script defer src="organizador.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./">moments<span>.</span></a>
+    <nav aria-label="Navegación principal"><a href="./#albumes">Álbumes locales</a></nav>
+  </header>
+  <main>
+    <section class="panel">
+      <h1>Organizador</h1>
+      <p id="status" role="status">Conectando…</p>
+      <form class="stack" id="login" hidden>
+        <label>Correo electrónico<input name="email" type="email" autocomplete="username" required></label>
+        <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Iniciar sesión</button>
+      </form>
+      <div id="account" hidden>
+        <p id="email"></p>
+        <button class="secondary" id="logout" type="button">Cerrar sesión</button>
+        <form class="stack" id="create">
+          <h2>Crear álbum</h2>
+          <label>Nombre del álbum<input name="title" maxlength="100" required></label>
+          <label>Fecha del evento <small>Opcional</small><input type="date" name="date"></label>
+          <label>Descripción <small>Opcional</small><textarea name="description" rows="3" maxlength="500"></textarea></label>
+          <label>Cierre para invitados <small id="timezone"></small><input type="datetime-local" name="closes" required></label>
+          <button type="submit">Guardar álbum</button>
+        </form>
+        <section class="album" aria-labelledby="album-heading">
+          <h2 id="album-heading">Mis álbumes en Supabase</h2>
+          <div id="albums" class="grid"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <footer>Moments</footer>
+</body>
+</html>
