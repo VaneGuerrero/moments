@@ -25,3 +25,7 @@ Antes de un evento real, habilita protección contra abuso para Auth anónima y 
 ## Portada personalizada
 
 Aplica `migrations/202612030003_album_covers.sql` después de la migración de invitados. Cada portada se guarda en el bucket privado como `<album-id>/cover.jpg`. El organizador puede subirla o reemplazarla durante su periodo de acceso. Los invitados autorizados la pueden ver mientras el álbum siga abierto. Las portadas se muestran en el evento y en la galería del organizador. El ZIP de la galería conserva las fotos aportadas al álbum.
+
+## Eliminación manual de álbumes
+
+Aplica `migrations/202612030004_delete_albums.sql` después de la migración de portadas. En **Organizador → Mis álbumes**, abre un álbum y elige **Eliminar álbum**. Tras confirmar, Moments revoca el enlace de invitados, elimina los objetos mediante Supabase Storage y borra los metadatos cuando se confirma que el álbum ya no tiene archivos. Si la operación se interrumpe, **Continuar eliminación** vuelve a buscar los archivos pendientes. El borrado manual es permanente.

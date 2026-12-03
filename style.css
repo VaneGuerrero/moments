@@ -78,3 +78,6 @@ dialog img { width: 100%; display: block; max-height: 68vh; object-fit: contain;
   object-fit: cover;
   border-radius: .6rem;
 }
+
+.secondary.danger { color: #8a3029; border-color: #dfbbb6; }
+.album-delete-status { margin: 0; }

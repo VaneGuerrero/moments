@@ -90,9 +90,9 @@ async function start() {
     return;
   }
   const { data: album, error } = await client.from('albums')
-    .select('title,event_date,description,download_until').eq('id', id).maybeSingle();
+    .select('*').eq('id', id).maybeSingle();
   if (error) throw error;
-  if (!album || Date.parse(album.download_until) <= Date.now()) {
+  if (!album || album.deleting_at || Date.parse(album.download_until) <= Date.now()) {
     status.textContent = 'Este álbum ya no está disponible para tu cuenta.';
     return;
   }

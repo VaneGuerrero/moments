@@ -65,6 +65,50 @@ function coverEditor(album, client) {
   return editor;
 }
 
+function albumDeleteButton(album, client, card) {
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'secondary danger';
+  remove.textContent = album.deleting_at ? 'Continuar eliminación' : 'Eliminar álbum';
+  const notice = document.createElement('p');
+  notice.className = 'album-delete-status';
+  notice.setAttribute('role', 'status');
+  if (album.deleting_at) notice.textContent = 'El enlace de invitados está cerrado. La eliminación aún no ha terminado.';
+  remove.addEventListener('click', async () => {
+    if (!confirm('¿Eliminar «' + album.title + '»? Se borrarán la portada y todas las fotos del álbum. Esta acción es permanente.')) return;
+    remove.disabled = true;
+    notice.textContent = 'Eliminando álbum…';
+    try {
+      const { data: paths, error } = await client.rpc('moments_begin_album_delete', { target_album: album.id });
+      if (error) throw error;
+      const actions = remove.parentElement;
+      for (const action of Array.from(actions.children)) {
+        if (action !== remove && action !== notice) action.remove();
+      }
+      remove.textContent = 'Continuar eliminación';
+      const bucket = client.storage.from('album-originals');
+      for (let offset = 0; offset < paths.length; offset += 40) {
+        const { error: storageError } = await bucket.remove(paths.slice(offset, offset + 40));
+        if (storageError) throw storageError;
+      }
+      const { error: finishError } = await client.rpc('moments_finish_album_delete', { target_album: album.id });
+      if (finishError) throw finishError;
+      if (card.isConnected) {
+        card.remove();
+        if (!albums.childElementCount) albums.textContent = 'Todavía no tienes álbumes guardados.';
+        status.textContent = 'Álbum eliminado.';
+      }
+    } catch (error) {
+      notice.textContent = error?.code === 'PGRST202'
+        ? 'Primero activa la migración de eliminación en Supabase.'
+        : 'No se pudo completar la eliminación. Puedes volver a intentarlo.';
+    } finally {
+      remove.disabled = false;
+    }
+  });
+  return [remove, notice];
+}
+
 function showAlbum(album, client) {
   const card = document.createElement('details');
   card.className = 'card-copy album-card';
@@ -83,14 +127,14 @@ function showAlbum(album, client) {
   }
   const actions = document.createElement('div');
   actions.className = 'album-actions';
-  if (Date.parse(album.download_until) > Date.now()) {
+  if (!album.deleting_at && Date.parse(album.download_until) > Date.now()) {
     const view = document.createElement('a');
     view.className = 'button';
     view.textContent = 'Ver este álbum';
     view.href = './album/?id=' + encodeURIComponent(album.id);
     actions.append(view, coverEditor(album, client));
   }
-  if (Date.parse(album.guests_until) > Date.now()) {
+  if (!album.deleting_at && Date.parse(album.guests_until) > Date.now()) {
     const invite = document.createElement('button');
     invite.type = 'button';
     invite.className = 'secondary';
@@ -119,7 +163,8 @@ function showAlbum(album, client) {
     });
     actions.append(invite);
   }
-  if (actions.childElementCount) card.append(actions);
+  actions.append(...albumDeleteButton(album, client, card));
+  card.append(actions);
   return card;
 }
 
@@ -141,7 +186,7 @@ async function start() {
       status.textContent = '';
       return;
     }
-    const { data, error } = await client.from('albums').select(fields).order('created_at', { ascending: false });
+    const { data, error } = await client.from('albums').select('*').order('created_at', { ascending: false });
     if (currentRevision !== revision) return;
     if (error) {
       status.textContent = 'No se pudieron consultar tus álbumes. Recarga para reintentar.';
