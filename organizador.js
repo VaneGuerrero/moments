@@ -11,6 +11,84 @@ const fields = 'id,title,event_date,description,guests_until,download_until';
 
 document.querySelector('#timezone').textContent = dateTime.resolvedOptions().timeZone;
 
+const gallery = document.querySelector('#album-gallery');
+const galleryTitle = document.querySelector('#gallery-title');
+const galleryStatus = document.querySelector('#gallery-status');
+const galleryPhotos = document.querySelector('#gallery-photos');
+const galleryMore = document.querySelector('#gallery-more');
+const pageSize = 12;
+let galleryRevision = 0;
+
+function clearGalleryPhotos() {
+  for (const photo of galleryPhotos.querySelectorAll('img')) URL.revokeObjectURL(photo.src);
+  galleryPhotos.replaceChildren();
+}
+
+gallery.addEventListener('close', () => {
+  if (gallery.open) return;
+  galleryRevision++;
+  clearGalleryPhotos();
+  galleryMore.onclick = null;
+});
+
+function openGallery(album, client) {
+  clearGalleryPhotos();
+  galleryTitle.textContent = album.title;
+  galleryMore.hidden = true;
+  gallery.showModal();
+  const revision = ++galleryRevision;
+  const isCurrent = () => gallery.open && revision === galleryRevision;
+  let offset = 0;
+  let unavailable = 0;
+
+  async function loadPage() {
+    galleryMore.disabled = true;
+    galleryStatus.textContent = 'Cargando fotos…';
+    try {
+      const { data, error } = await client.from('album_photos')
+        .select('object_path,original_name')
+        .eq('album_id', album.id)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      if (!isCurrent()) return;
+      const bucket = client.storage.from('album-originals');
+      for (const photo of data) {
+        const { data: file, error: downloadError } = await bucket.download(photo.object_path);
+        if (!isCurrent()) return;
+        if (downloadError || !file) {
+          unavailable++;
+          continue;
+        }
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        const image = document.createElement('img');
+        image.src = URL.createObjectURL(file);
+        image.alt = photo.original_name;
+        tile.append(image);
+        galleryPhotos.append(tile);
+      }
+      offset += data.length;
+      galleryMore.textContent = 'Ver más fotos';
+      galleryMore.hidden = data.length < pageSize;
+      galleryStatus.textContent = unavailable
+        ? 'Algunas fotos aún no están disponibles. Puedes cerrar y volver a abrir el álbum.'
+        : galleryPhotos.childElementCount ? '' : 'Todavía no hay fotos en este álbum.';
+    } catch {
+      if (!isCurrent()) return;
+      galleryStatus.textContent = 'No se pudieron cargar las fotos.';
+      galleryMore.textContent = 'Reintentar';
+      galleryMore.hidden = false;
+    } finally {
+      if (isCurrent()) galleryMore.disabled = false;
+    }
+  }
+
+  galleryMore.onclick = () => void loadPage();
+  void loadPage();
+}
+
 function showAlbum(album, client) {
   const card = document.createElement('details');
   card.className = 'card-copy album-card';
@@ -26,6 +104,15 @@ function showAlbum(album, client) {
     const line = document.createElement('p');
     line.textContent = text;
     card.append(line);
+  }
+  const actions = document.createElement('div');
+  actions.className = 'album-actions';
+  if (Date.parse(album.download_until) > Date.now()) {
+    const view = document.createElement('button');
+    view.type = 'button';
+    view.textContent = 'Ver este álbum';
+    view.addEventListener('click', () => openGallery(album, client));
+    actions.append(view);
   }
   if (Date.parse(album.guests_until) > Date.now()) {
     const invite = document.createElement('button');
@@ -54,8 +141,9 @@ function showAlbum(album, client) {
         invite.disabled = false;
       }
     });
-    card.append(invite);
+    actions.append(invite);
   }
+  if (actions.childElementCount) card.append(actions);
   return card;
 }
 
@@ -67,6 +155,7 @@ async function start() {
   async function refresh(nextOwner) {
     const currentRevision = ++revision;
     owner = nextOwner;
+    if (!owner && gallery.open) gallery.close();
     login.hidden = Boolean(owner);
     account.hidden = !owner;
     albums.replaceChildren();
