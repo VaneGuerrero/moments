@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Crea y organiza tus álbumes de fotos con Moments.">
+  <title>Moments · Tus álbumes</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./">moments<span>.</span></a>
+    <nav aria-label="Navegación principal"><a href="organizador.html#mis-albumes">Mis álbumes</a><a href="local.html#locales">Prueba local</a><a class="button" href="organizador.html#create">Crear álbum</a></nav>
+  </header>
+  <main id="app"></main>
+  <dialog id="visor" aria-label="Vista ampliada de la foto">
+    <form method="dialog"><button class="secondary" aria-label="Cerrar foto">Cerrar</button></form>
+    <img alt="">
+    <div class="viewer-actions"><button type="button" data-step="-1">Anterior</button><button type="button" data-step="1">Siguiente</button></div>
+  </dialog>
+  <footer>Moments <span>·</span> La prueba local guarda fotos en este navegador.</footer>
+</body>
+</html>

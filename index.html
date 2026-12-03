@@ -3,22 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Crea y organiza tus álbumes de fotos con Moments.">
-  <title>Moments · Tus álbumes</title>
+  <meta name="description" content="Un álbum colaborativo para tu evento. Tus invitados comparten fotos desde su celular y tú guardas los originales.">
+  <title>Moments · Álbumes para eventos</title>
   <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="home/home.css">
+  <script>
+    const route = location.hash.slice(1).split('/')[0];
+    if (route === 'albumes') location.replace('organizador.html#mis-albumes');
+    if (['locales', 'crear', 'album', 'editar'].includes(route)) {
+      location.replace('local.html' + location.hash);
+    }
+  </script>
 </head>
-<body>
-  <header>
-    <a class="brand" href="#inicio">moments<span>.</span></a>
-    <nav aria-label="Navegación principal"><a href="organizador.html#mis-albumes">Mis álbumes</a><a href="#locales">Prueba local</a><a class="button" href="organizador.html#create">Crear álbum</a></nav>
+<body class="moments-home">
+  <header class="home-header">
+    <a class="brand" href="./" aria-label="Moments, inicio">moments<span>.</span></a>
+    <nav aria-label="Navegación principal">
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#paquetes">Paquetes</a>
+    </nav>
   </header>
-  <main id="app"></main>
-  <dialog id="visor" aria-label="Vista ampliada de la foto">
-    <form method="dialog"><button class="secondary" aria-label="Cerrar foto">Cerrar</button></form>
-    <img alt="">
-    <div class="viewer-actions"><button type="button" data-step="-1">Anterior</button><button type="button" data-step="1">Siguiente</button></div>
-  </dialog>
-  <footer>Moments <span>·</span> La prueba local guarda fotos en este navegador.</footer>
+  <main>
+    <section class="home-hero" aria-labelledby="home-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Álbumes para eventos</p>
+        <h1 id="home-title">Tus invitados toman las fotos. <em>Tú te quedas con el álbum.</em></h1>
+        <p>Reúne las fotos de tu evento en una galería con tu propia portada. Los invitados aportan desde su celular y tú puedes guardar los originales.</p>
+        <div class="home-actions">
+          <a class="button" href="https://wa.me/584242097345?text=Hola%2C%20me%20interesa%20Moments.%20Quisiera%20consultar%20disponibilidad%20y%20paquetes%20para%20mi%20evento.">Consultar por WhatsApp</a>
+          <a class="button secondary" href="demo/">Ver demostración</a>
+        </div>
+      </div>
+      <img class="hero-picture" src="portada.jpg" width="1400" height="933" fetchpriority="high" alt="Una pareja recién casada con un ramo de flores">
+    </section>
+
+    <section class="process" id="como-funciona" aria-labelledby="process-title">
+      <h2 id="process-title">De la celebración a tu álbum</h2>
+      <div class="process-grid">
+        <article class="process-card">
+          <div class="process-picture">
+            <img src="home/mesa.jpg" width="550" height="367" loading="lazy" alt="Una mesa preparada para la celebración">
+            <a class="event-label demo-qr" href="demo/" aria-label="Abrir demostración de Laura y Carlos">
+              <img src="home/demo-qr.png" width="200" height="200" loading="lazy" alt="">
+              <span>Laura y Carlos<small>Escanea para ver la demo</small></span>
+            </a>
+          </div>
+          <h3>Comparte el enlace</h3>
+          <p>Envía el acceso a tus invitados. Lo abren desde su celular, sin instalar una app.</p>
+        </article>
+        <article class="process-card">
+          <div class="process-picture">
+            <img src="portada.jpg" width="1400" height="933" loading="lazy" alt="">
+            <div class="event-label event-controls" aria-hidden="true"><span>Laura y Carlos</span><div><b>Tomar fotos</b><b>Ver álbum</b></div></div>
+          </div>
+          <h3>Cada invitado aporta sus fotos</h3>
+          <p>Pueden tomar una foto en el momento o elegir una que ya tengan. Todas se reúnen en el álbum del evento.</p>
+        </article>
+        <article class="process-card">
+          <div class="process-picture process-gallery" role="img" aria-label="Vista de muestra de un álbum con tres fotos y una opción de descarga">
+            <div class="mini-gallery" aria-hidden="true">
+              <strong>Laura y Carlos</strong>
+              <div><img src="home/celebracion.jpg" width="550" height="367" loading="lazy" alt=""><img src="portada.jpg" width="1400" height="933" loading="lazy" alt=""><img src="home/mesa.jpg" width="550" height="367" loading="lazy" alt=""></div>
+              <b>Descargar todo en ZIP</b>
+            </div>
+          </div>
+          <h3>Guarda los originales</h3>
+          <p>Descarga una foto o el álbum completo en ZIP. Tendrás 30 días adicionales para hacerlo después del cierre a invitados.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="package-section" id="paquetes" aria-labelledby="package-title">
+      <div>
+        <p class="eyebrow">Paquetes para eventos</p>
+        <h2 id="package-title">Cuéntanos qué estás celebrando</h2>
+        <p>Dinos la fecha, el tipo de evento y cuántos invitados esperas. Te ayudamos a elegir la capacidad y el tiempo de acceso para tu álbum.</p>
+      </div>
+      <a class="button" href="https://wa.me/584242097345?text=Hola%2C%20me%20interesa%20Moments.%20Quisiera%20consultar%20disponibilidad%20y%20paquetes%20para%20mi%20evento.">Consultar paquetes por WhatsApp</a>
+    </section>
+  </main>
+  <footer class="home-footer">
+    <a class="brand" href="./">moments<span>.</span></a>
+    <a href="organizador.html#mis-albumes">Acceso a Organizador</a>
+  </footer>
 </body>
 </html>

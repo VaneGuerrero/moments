@@ -4,7 +4,7 @@ Frontend local para crear álbumes, editar sus datos, elegir la portada y organi
 
 ## Desarrollo
 
-Desde esta carpeta, ejecuta `python3 -m http.server 8000` y abre http://localhost:8000. Mantén el mismo puerto para volver a acceder a los álbumes guardados. La aplicación no requiere dependencias ni compilación.
+Desde esta carpeta, ejecuta `python3 -m http.server 8000` y abre http://localhost:8000. La portada enlaza a la demo y al contacto. La prueba local está en `local.html#locales`. Mantén el mismo puerto para volver a acceder a los álbumes guardados. La aplicación no requiere dependencias ni compilación.
 
 El servidor estático de Python es para desarrollo. Para distribuir la aplicación, sirve estos archivos en un alojamiento estático con HTTPS. Compartir la URL de la aplicación permite abrir la herramienta. Cada navegador conserva sus propios álbumes.
 
