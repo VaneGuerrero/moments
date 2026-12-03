@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moments · Evento de muestra</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="demo.css">
+  <script type="module" src="demo.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="./" aria-label="Moments, inicio del evento">moments<span>.</span></a></header>
+  <main>
+    <section class="event" aria-labelledby="event-title">
+      <div class="event-cover" aria-hidden="true"></div>
+      <div class="event-copy">
+        <p id="event-type" class="event-type"></p>
+        <h1 id="event-title"></h1>
+        <p id="event-date" class="event-date"></p>
+        <p id="event-message"></p>
+        <div class="event-actions">
+          <button type="button" id="take">Tomar fotos</button>
+          <a class="button secondary" href="#album">Ver álbum</a>
+        </div>
+        <button class="pick-link" type="button" id="pick">Elegir fotos del dispositivo</button>
+        <input hidden type="file" id="camera" accept="image/*" capture="environment">
+        <input hidden type="file" id="files" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" multiple>
+        <p id="status" role="status"></p>
+      </div>
+    </section>
+    <section id="album" class="album" aria-labelledby="album-title" tabindex="-1">
+      <div class="section-head">
+        <h2 id="album-title">El álbum</h2><p id="count" class="muted"></p>
+      </div>
+      <p class="empty" id="empty">Las fotos que añadas aparecerán aquí.</p>
+      <div class="grid" id="photos"></div>
+    </section>
+  </main>
+  <dialog id="viewer" aria-label="Foto ampliada">
+    <form method="dialog"><button class="secondary">Cerrar</button></form>
+    <img alt="">
+  </dialog>
+  <footer>Demostración · Las fotos se guardan en este navegador.</footer>
+</body>
+</html>
