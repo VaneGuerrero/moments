@@ -1,3 +1,4 @@
+import { readCover } from '../cover.js';
 import { createMomentsClient } from '../supabase-client.js';
 
 const byId = id => document.getElementById(id);
@@ -18,6 +19,22 @@ let last;
 let loading = false;
 let busy = false;
 let expiration;
+let coverUrl;
+const eventCover = document.querySelector('.event-cover');
+
+function clearCover() {
+  if (!coverUrl) return;
+  URL.revokeObjectURL(coverUrl);
+  coverUrl = undefined;
+  eventCover.style.removeProperty('--event-cover');
+}
+
+async function showCover(id) {
+  const file = await readCover(bucket, id);
+  if (!file || album?.id !== id) return;
+  coverUrl = URL.createObjectURL(file);
+  eventCover.style.setProperty('--event-cover', 'url("' + coverUrl + '")');
+}
 
 function updateCount() {
   const count = photos.childElementCount;
@@ -26,6 +43,7 @@ function updateCount() {
 }
 
 function closeAlbum() {
+  clearCover();
   if (viewer.open) viewer.close();
   for (const image of photos.querySelectorAll('img')) URL.revokeObjectURL(image.src);
   photos.replaceChildren();
@@ -227,9 +245,11 @@ async function start() {
     ? new Intl.DateTimeFormat('es', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(data.event_date + 'T12:00:00Z'))
     : '';
   checkExpiration();
-  await loadPhotos();
+  await Promise.all([loadPhotos(), showCover(data.id)]);
   take.disabled = pick.disabled = !album;
 }
+
+window.addEventListener('pagehide', event => { if (!event.persisted) clearCover(); });
 
 window.addEventListener('hashchange', () => {
   clearTimeout(expiration);

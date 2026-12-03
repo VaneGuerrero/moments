@@ -33,3 +33,11 @@
   .photo-card-actions { padding: .45rem; }
   .photo-card-actions .button { padding: .4rem; width: 100%; text-align: center; }
 }
+
+.album-hero-cover {
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: .65rem;
+}

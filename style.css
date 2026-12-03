@@ -71,3 +71,10 @@ dialog img { width: 100%; display: block; max-height: 68vh; object-fit: contain;
 
 .album-actions { display: grid; justify-items: start; gap: .65rem; }
 .album-actions label { width: 100%; }
+
+.cover-preview {
+  width: min(100%, 360px);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: .6rem;
+}

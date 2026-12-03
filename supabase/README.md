@@ -21,3 +21,7 @@ Aplica `migrations/202612030001_album_storage.sql` una sola vez desde SQL Editor
 El permiso de eliminación pertenece a la sesión original del navegador. Si se borran sus datos o se usa otro navegador, ese dispositivo ya no reconoce al autor. Los binarios se sirven desde el bucket privado mediante solicitudes autenticadas. El plazo del organizador se conserva durante 30 días tras el cierre de invitados. Desde **Ver este álbum**, la persona organizadora puede abrir la página del álbum, descargar fotos individuales o preparar un ZIP con los originales. El ZIP se genera en el navegador y admite hasta 250 MiB. La purga automática sigue pendiente.
 
 Antes de un evento real, habilita protección contra abuso para Auth anónima y valida la capacidad de almacenamiento y transferencia con el tamaño previsto del evento.
+
+## Portada personalizada
+
+Aplica `migrations/202612030003_album_covers.sql` después de la migración de invitados. Cada portada se guarda en el bucket privado como `<album-id>/cover.jpg`. El organizador puede subirla o reemplazarla durante su periodo de acceso. Los invitados autorizados la pueden ver mientras el álbum siga abierto. Las portadas se muestran en el evento y en la galería del organizador. El ZIP de la galería conserva las fotos aportadas al álbum.

@@ -1,3 +1,4 @@
+import { readCover } from '../cover.js';
 import { createMomentsClient } from '../supabase-client.js';
 
 const byId = id => document.getElementById(id);
@@ -109,22 +110,23 @@ async function start() {
   }
 
   const bucket = client.storage.from('album-originals');
-  const [rows, objects] = await Promise.all([
+  const [rows, objects, cover] = await Promise.all([
     client.from('album_photos').select('object_path,original_name,size_bytes')
       .eq('album_id', id).order('created_at', { ascending: false }).order('id', { ascending: false }),
-    bucket.list(id, { limit: 201 })
+    bucket.list(id, { limit: 201 }),
+    readCover(bucket, id)
   ]);
   if (rows.error || objects.error) throw rows.error ?? objects.error;
+  const coverImage = byId('album-cover');
+  if (cover && Date.parse(album.download_until) > Date.now()) {
+    coverImage.src = remember(cover);
+    coverImage.hidden = false;
+  }
   const storedPaths = new Set(objects.data.map(object => id + '/' + object.name));
   const photos = rows.data.filter(photo => storedPaths.has(photo.object_path));
-  if (!photos.length) {
-    status.textContent = 'Todavía no hay fotos en este álbum.';
-    return;
-  }
-
   const count = photos.length === 1 ? '1 foto' : photos.length + ' fotos';
-  status.textContent = count;
-  zipButton.hidden = false;
+  status.textContent = photos.length ? count : 'Todavía no hay fotos en este álbum.';
+  zipButton.hidden = !photos.length;
   let next = 0;
   let expired = false;
 
@@ -139,6 +141,8 @@ async function start() {
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     gallery.replaceChildren();
+    coverImage.removeAttribute('src');
+    coverImage.hidden = true;
     zipReady.removeAttribute('href');
     zipReady.hidden = zipButton.hidden = more.hidden = true;
     zipStatus.textContent = '';
@@ -198,7 +202,7 @@ async function start() {
       zipButton.disabled = false;
     }
   });
-  await loadPage();
+  if (photos.length) await loadPage();
 }
 
 async function createZip(photos, bucket, hasExpired) {

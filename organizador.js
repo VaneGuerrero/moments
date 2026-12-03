@@ -1,4 +1,5 @@
 import { createMomentsClient } from './supabase-client.js';
+import { coverFormats, prepareCover, saveCover } from './cover.js';
 
 const status = document.querySelector('#status');
 const login = document.querySelector('#login');
@@ -10,6 +11,59 @@ const dateTime = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle:
 const fields = 'id,title,event_date,description,guests_until,download_until';
 
 document.querySelector('#timezone').textContent = dateTime.resolvedOptions().timeZone;
+
+const coverInput = document.querySelector('#cover-input');
+const coverPreview = document.querySelector('#cover-preview');
+let coverPreviewUrl;
+
+function clearCoverPreview() {
+  if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+  coverPreviewUrl = undefined;
+  coverPreview.removeAttribute('src');
+  coverPreview.hidden = true;
+}
+
+coverInput.addEventListener('change', () => {
+  clearCoverPreview();
+  const file = coverInput.files[0];
+  if (!file) return;
+  coverPreviewUrl = URL.createObjectURL(file);
+  coverPreview.src = coverPreviewUrl;
+  coverPreview.hidden = false;
+});
+
+function coverEditor(album, client) {
+  const editor = document.createElement('div');
+  const choose = document.createElement('button');
+  choose.type = 'button';
+  choose.className = 'secondary';
+  choose.textContent = 'Cambiar portada';
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = coverFormats;
+  input.hidden = true;
+  const notice = document.createElement('p');
+  notice.setAttribute('role', 'status');
+  choose.addEventListener('click', () => input.click());
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    choose.disabled = true;
+    notice.textContent = 'Guardando portada…';
+    try {
+      const photo = await prepareCover(file);
+      await saveCover(client, album.id, photo);
+      notice.textContent = 'Portada actualizada.';
+    } catch (error) {
+      notice.textContent = error instanceof Error ? error.message : 'No se pudo guardar la portada. Inténtalo de nuevo.';
+    } finally {
+      choose.disabled = false;
+    }
+  });
+  editor.append(choose, input, notice);
+  return editor;
+}
 
 function showAlbum(album, client) {
   const card = document.createElement('details');
@@ -34,7 +88,7 @@ function showAlbum(album, client) {
     view.className = 'button';
     view.textContent = 'Ver este álbum';
     view.href = './album/?id=' + encodeURIComponent(album.id);
-    actions.append(view);
+    actions.append(view, coverEditor(album, client));
   }
   if (Date.parse(album.guests_until) > Date.now()) {
     const invite = document.createElement('button');
@@ -82,6 +136,8 @@ async function start() {
     albums.replaceChildren();
     document.querySelector('#email').textContent = owner?.email ?? '';
     if (!owner) {
+      create.reset();
+      clearCoverPreview();
       status.textContent = '';
       return;
     }
@@ -143,8 +199,20 @@ async function start() {
       return;
     }
     button.disabled = true;
+    coverInput.disabled = true;
     status.textContent = 'Guardando…';
     try {
+      const selected = coverInput.files[0];
+      let cover;
+      if (selected) {
+        try {
+          cover = await prepareCover(selected);
+        } catch (error) {
+          status.textContent = error.message;
+          return;
+        }
+      }
+      if (owner?.id !== ownerId) return;
       const { data, error } = await client.from('albums').insert({
         title: title.value.trim(),
         event_date: date.value || null,
@@ -154,15 +222,28 @@ async function start() {
       if (error) throw error;
       if (owner?.id !== ownerId) return;
       create.reset();
+      clearCoverPreview();
       if (!albums.childElementCount) albums.replaceChildren();
       const card = showAlbum(data, client);
       card.open = true;
       albums.prepend(card);
       status.textContent = 'Álbum guardado.';
+      if (cover) {
+        status.textContent = 'Álbum guardado. Subiendo portada…';
+        try {
+          await saveCover(client, data.id, cover);
+          if (owner?.id === ownerId) status.textContent = 'Álbum y portada guardados.';
+        } catch {
+          if (owner?.id === ownerId) {
+            status.textContent = 'El álbum se guardó. Puedes reintentar la imagen con Cambiar portada.';
+          }
+        }
+      }
     } catch {
       if (owner?.id === ownerId) status.textContent = 'No se pudo guardar el álbum. Inténtalo de nuevo.';
     } finally {
       button.disabled = false;
+      coverInput.disabled = false;
     }
   });
 
