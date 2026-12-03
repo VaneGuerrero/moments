@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moments · Álbum</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="album.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js" integrity="sha384-DT0Ls0mO7JmjTnT+oBuMhEJzYJO1zUqzuuMXNdnOmOQRIpN2BgSjvBV/j50NngIT" crossorigin="anonymous"></script>
+  <script type="module" src="album.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../organizador.html#mis-albumes" aria-label="Moments, mis álbumes">moments<span>.</span></a>
+    <nav aria-label="Navegación principal"><a href="../organizador.html#mis-albumes">Mis álbumes</a></nav>
+  </header>
+  <main>
+    <section class="album-intro" aria-labelledby="album-title">
+      <div>
+        <p id="event-date" class="event-date" hidden></p>
+        <h1 id="album-title">Tu álbum</h1>
+        <p id="description" hidden></p>
+      </div>
+      <div class="zip-actions">
+        <button id="zip" type="button" hidden>Descargar todo en ZIP</button>
+        <a id="zip-ready" class="button secondary" hidden>Guardar ZIP</a>
+      </div>
+    </section>
+    <p id="status" role="status">Abriendo álbum…</p>
+    <p id="zip-status" role="status"></p>
+    <section id="gallery" aria-label="Fotos del álbum" class="photo-grid"></section>
+    <button id="more" class="secondary" type="button" hidden>Ver más fotos</button>
+  </main>
+  <dialog id="viewer" aria-label="Foto ampliada">
+    <div class="section-head">
+      <form method="dialog"><button class="secondary">Cerrar</button></form>
+      <a id="download-preview" class="button">Descargar foto</a>
+    </div>
+    <img alt="">
+  </dialog>
+  <footer>Moments</footer>
+</body>
+</html>

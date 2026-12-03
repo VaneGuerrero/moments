@@ -2,7 +2,7 @@
 
 La migración inicial crea los álbumes, los metadatos de fotos y el bucket privado `album-originals`. Las fechas de cierre se guardan en UTC y el plazo de descarga termina exactamente 30 días después del cierre a invitados.
 
-El editor actual usa IndexedDB. El acceso de invitados, las cargas, la descarga ZIP y el borrado programado requieren el backend. La fecha de retención por sí sola no elimina archivos.
+La prueba local usa IndexedDB. El álbum compartido utiliza Supabase y requiere la segunda migración. La fecha de retención por sí sola no elimina archivos.
 
 ## Configuración
 
@@ -18,6 +18,6 @@ Aplica `migrations/202612030001_album_storage.sql` una sola vez desde SQL Editor
 2. En **Authentication → Sign In / Providers**, habilita **Anonymous Sign-Ins**. El navegador obtiene una sesión de invitado sin pedirle datos a la persona. Las cuentas anónimas no pueden crear álbumes de organizador.
 3. En **Organizador**, abre un álbum vigente y usa **Generar enlace para invitados**. Abre el mismo enlace en dos celulares. Sube una foto desde el primero y pulsa **Ver álbum** en el segundo para actualizar. Comprueba que **Eliminar foto** aparece solo en el primero.
 
-El permiso de eliminación pertenece a la sesión original del navegador. Si se borran sus datos o se usa otro navegador, ese dispositivo ya no reconoce al autor. Los binarios se sirven desde el bucket privado mediante solicitudes autenticadas. El plazo del organizador se conserva durante 30 días tras el cierre de invitados. La descarga ZIP y la purga automática se implementarán por separado.
+El permiso de eliminación pertenece a la sesión original del navegador. Si se borran sus datos o se usa otro navegador, ese dispositivo ya no reconoce al autor. Los binarios se sirven desde el bucket privado mediante solicitudes autenticadas. El plazo del organizador se conserva durante 30 días tras el cierre de invitados. Desde **Ver este álbum**, la persona organizadora puede abrir la página del álbum, descargar fotos individuales o preparar un ZIP con los originales. El ZIP se genera en el navegador y admite hasta 250 MiB. La purga automática sigue pendiente.
 
 Antes de un evento real, habilita protección contra abuso para Auth anónima y valida la capacidad de almacenamiento y transferencia con el tamaño previsto del evento.

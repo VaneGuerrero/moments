@@ -71,5 +71,3 @@ dialog img { width: 100%; display: block; max-height: 68vh; object-fit: contain;
 
 .album-actions { display: grid; justify-items: start; gap: .65rem; }
 .album-actions label { width: 100%; }
-#gallery-photos img { margin: 0; max-height: none; object-fit: cover; }
-#gallery-more { margin-top: 16px; }

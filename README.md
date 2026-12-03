@@ -18,4 +18,4 @@ Abre `organizador.html` para iniciar sesión, crear un álbum y consultar el pla
 
 El proyecto de prueba está configurado con una URL y clave publicable. Para otro proyecto, cambia esos dos valores en `organizador.js` y aplica la [migración inicial](supabase/migrations/202612030001_album_storage.sql). Conserva las credenciales privadas en el backend.
 
-La pantalla de organizador guarda los datos del álbum en Supabase. El editor local sigue almacenando sus propios álbumes en el navegador. Las aportaciones de invitados, enlaces, ZIP y borrado automático se habilitarán mediante el backend.
+La pantalla de organizador guarda los datos del álbum en Supabase. El editor local sigue almacenando sus propios álbumes en el navegador. El flujo de invitados y las descargas del organizador se habilitan con la [configuración de Supabase](supabase/README.md). El borrado automático sigue pendiente.
