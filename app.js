@@ -57,20 +57,18 @@ dialog.addEventListener('close', () => {
 });
 
 function showAlbums(albums) {
-  const home = location.hash !== '#albumes';
-  if (home) {
+  if (location.hash !== '#locales') {
     const hero = element('section', '', 'hero');
-    hero.innerHTML = '<div><h1>Tus fotos, tus recuerdos</h1><p>Crea un álbum para tu evento y reúne tus fotos favoritas en un solo lugar.</p><a class="button" href="#crear">Crear mi álbum</a></div>';
+    hero.innerHTML = '<div><h1>Tus fotos, tus recuerdos</h1><p>Crea un álbum para tu evento y reúne tus fotos favoritas en un solo lugar.</p><a class="button" href="organizador.html#create">Crear mi álbum</a></div>';
     app.append(hero);
+    return;
   }
-  app.append(element(home ? 'h2' : 'h1', 'Mis álbumes'));
+  app.append(element('h1', 'Álbumes locales'));
   if (!albums.length) {
-    app.append(element('p', 'Aquí aparecerán los álbumes que crees.', 'empty'));
-    if (!home) {
-      const link = element('a', 'Crear mi primer álbum', 'button');
-      link.href = '#crear';
-      app.append(link);
-    }
+    app.append(element('p', 'Aquí aparecerán los álbumes que crees en la prueba local.', 'empty'));
+    const link = element('a', 'Crear álbum local', 'button');
+    link.href = '#crear';
+    app.append(link);
     return;
   }
   const grid = element('div', '', 'grid');
@@ -113,7 +111,7 @@ async function readPhotos(input) {
 function showForm(album) {
   const panel = element('section', '', 'panel');
   const cancel = element('a', 'Cancelar');
-  cancel.href = album ? '#album/' + album.id : '#albumes';
+  cancel.href = album ? '#album/' + album.id : '#locales';
   const heading = element('h1', album ? 'Editar álbum' : 'Crear álbum');
   const form = element('form', '', 'stack');
   form.innerHTML = `
@@ -242,11 +240,15 @@ function showAlbum(album) {
 async function render() {
   const view = ++requestedView;
   const [route, id] = location.hash.slice(1).split('/');
+  if (route === 'albumes') {
+    location.replace('organizador.html#mis-albumes');
+    return;
+  }
   app.setAttribute('aria-busy', 'true');
   try {
     const albumRoute = route === 'album' || route === 'editar';
     const album = albumRoute && id ? await getAlbum(id) : undefined;
-    const albums = !albumRoute && route !== 'crear' ? await listAlbums() : [];
+    const albums = route === 'locales' ? await listAlbums() : [];
     if (view !== requestedView) return;
     if (dialog.open) dialog.close();
     urls.splice(0).forEach(url => URL.revokeObjectURL(url));

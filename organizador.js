@@ -84,6 +84,10 @@ async function start() {
     status.textContent = '';
     if (data.length) albums.replaceChildren(...data.map(album => showAlbum(album, client)));
     else albums.textContent = 'Todavía no tienes álbumes guardados.';
+    const destination = location.hash === '#mis-albumes'
+      ? document.getElementById('mis-albumes')
+      : location.hash === '#create' ? create : null;
+    destination?.scrollIntoView();
   }
 
   login.addEventListener('submit', async event => {

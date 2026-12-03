@@ -11,7 +11,7 @@
 <body>
   <header>
     <a class="brand" href="./">moments<span>.</span></a>
-    <nav aria-label="Navegación principal"><a href="./#albumes">Álbumes locales</a></nav>
+    <nav aria-label="Navegación principal"><a href="#mis-albumes">Mis álbumes</a><a href="./#locales">Prueba local</a></nav>
   </header>
   <main>
     <section class="panel">
@@ -33,8 +33,8 @@
           <label>Cierre para invitados <small id="timezone"></small><input type="datetime-local" name="closes" required></label>
           <button type="submit">Guardar álbum</button>
         </form>
-        <section class="album" aria-labelledby="album-heading">
-          <h2 id="album-heading">Mis álbumes en Supabase</h2>
+        <section class="album" id="mis-albumes" aria-labelledby="album-heading">
+          <h2 id="album-heading">Mis álbumes</h2>
           <div id="albums" class="grid"></div>
         </section>
       </div>
