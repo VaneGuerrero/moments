@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moments · Álbum compartido</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../demo/demo.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script type="module" src="evento.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="./" aria-label="Moments, inicio del evento">moments<span>.</span></a></header>
+  <main>
+    <section class="event" aria-labelledby="event-title">
+      <div class="event-cover" aria-hidden="true"></div>
+      <div class="event-copy">
+        <p class="event-type">Álbum del evento</p>
+        <h1 id="event-title">Abriendo álbum…</h1>
+        <p id="event-date" class="event-date"></p>
+        <p id="event-message"></p>
+        <div class="event-actions">
+          <button type="button" id="take" disabled>Tomar fotos</button>
+          <button class="secondary" type="button" id="view-album">Ver álbum</button>
+        </div>
+        <button class="pick-link" type="button" id="pick" disabled>Elegir fotos del dispositivo</button>
+        <input hidden type="file" id="camera" accept="image/*" capture="environment">
+        <input hidden type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple>
+        <p id="status" role="status"></p>
+      </div>
+    </section>
+    <section id="album" class="album" aria-labelledby="album-title" tabindex="-1">
+      <div class="section-head">
+        <h2 id="album-title">El álbum</h2><p id="count" class="muted"></p>
+      </div>
+      <p class="empty" id="empty">Las fotos que compartan los invitados aparecerán aquí.</p>
+      <div class="grid" id="photos"></div>
+      <button class="secondary" id="more" type="button" hidden>Ver más fotos</button>
+    </section>
+  </main>
+  <dialog id="viewer" aria-label="Foto ampliada">
+    <form method="dialog"><button class="secondary">Cerrar</button></form>
+    <img alt="">
+  </dialog>
+  <footer>Moments · Álbum compartido</footer>
+</body>
+</html>

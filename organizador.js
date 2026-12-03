@@ -1,3 +1,5 @@
+import { createMomentsClient } from './supabase-client.js';
+
 const status = document.querySelector('#status');
 const login = document.querySelector('#login');
 const account = document.querySelector('#account');
@@ -9,7 +11,7 @@ const fields = 'id,title,event_date,description,guests_until,download_until';
 
 document.querySelector('#timezone').textContent = dateTime.resolvedOptions().timeZone;
 
-function showAlbum(album) {
+function showAlbum(album, client) {
   const card = document.createElement('details');
   card.className = 'card-copy album-card';
   const name = document.createElement('summary');
@@ -25,15 +27,40 @@ function showAlbum(album) {
     line.textContent = text;
     card.append(line);
   }
+  if (Date.parse(album.guests_until) > Date.now()) {
+    const invite = document.createElement('button');
+    invite.type = 'button';
+    invite.className = 'secondary';
+    invite.textContent = 'Generar enlace para invitados';
+    invite.addEventListener('click', async () => {
+      invite.disabled = true;
+      try {
+        const { data, error } = await client.rpc('moments_invite', { target_album: album.id });
+        if (error || !data) throw error ?? new Error('Enlace vacío');
+        const url = new URL('./evento/', location.href);
+        url.hash = data;
+        const label = document.createElement('label');
+        label.textContent = 'Enlace para compartir';
+        const input = document.createElement('input');
+        input.value = url.href;
+        input.readOnly = true;
+        input.addEventListener('focus', () => input.select());
+        label.append(input);
+        invite.replaceWith(label);
+        input.focus();
+      } catch {
+        status.textContent = 'No se pudo generar el enlace. Comprueba que el álbum sigue abierto.';
+      } finally {
+        invite.disabled = false;
+      }
+    });
+    card.append(invite);
+  }
   return card;
 }
 
 async function start() {
-  const client = window.supabase.createClient(
-    'https://telwoyauxllovckgvvye.supabase.co',
-    'sb_publishable_8kj-0vlxEIdwNgdB3KPrVQ_b3oAa-8p',
-    { auth: { storageKey: 'moments-organizer-session', detectSessionInUrl: false } }
-  );
+  const client = createMomentsClient('moments-organizer-session');
   let owner = null;
   let revision = 0;
 
@@ -55,7 +82,7 @@ async function start() {
       return;
     }
     status.textContent = '';
-    if (data.length) albums.replaceChildren(...data.map(showAlbum));
+    if (data.length) albums.replaceChildren(...data.map(album => showAlbum(album, client)));
     else albums.textContent = 'Todavía no tienes álbumes guardados.';
   }
 
@@ -114,7 +141,7 @@ async function start() {
       if (owner?.id !== ownerId) return;
       create.reset();
       if (!albums.childElementCount) albums.replaceChildren();
-      const card = showAlbum(data);
+      const card = showAlbum(data, client);
       card.open = true;
       albums.prepend(card);
       status.textContent = 'Álbum guardado.';
