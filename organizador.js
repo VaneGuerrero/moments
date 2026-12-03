@@ -1,3 +1,4 @@
+import { inviteClient } from './client-auth.js';
 import { createMomentsClient } from './supabase-client.js';
 import { coverFormats, prepareCover, saveCover } from './cover.js';
 
@@ -11,6 +12,13 @@ const dateTime = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle:
 const fields = 'id,title,event_date,description,guests_until,download_until';
 
 document.querySelector('#timezone').textContent = dateTime.resolvedOptions().timeZone;
+
+const clientEmailInput = create.elements.clientEmail;
+const saveButton = create.querySelector('button[type="submit"]');
+clientEmailInput.addEventListener('input', () => {
+  saveButton.textContent = clientEmailInput.value.trim() ? 'Guardar e invitar' : 'Guardar álbum';
+});
+create.addEventListener('reset', () => { saveButton.textContent = 'Guardar álbum'; });
 
 const coverInput = document.querySelector('#cover-input');
 const coverPreview = document.querySelector('#cover-preview');
@@ -109,6 +117,41 @@ function albumDeleteButton(album, client, card) {
   return [remove, notice];
 }
 
+function clientInvitation(album, client) {
+  const form = document.createElement('form');
+  form.className = 'stack client-invite';
+  const label = document.createElement('label');
+  label.textContent = 'Correo del cliente';
+  const email = document.createElement('input');
+  email.type = 'email';
+  email.maxLength = 254;
+  email.required = true;
+  label.append(email);
+  const send = document.createElement('button');
+  send.type = 'submit';
+  send.className = 'secondary';
+  send.textContent = 'Invitar al cliente';
+  const notice = document.createElement('p');
+  notice.className = 'album-delete-status';
+  notice.setAttribute('role', 'status');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    send.disabled = true;
+    notice.textContent = 'Preparando invitación…';
+    try {
+      notice.textContent = await inviteClient(client, album.id, email.value.trim());
+    } catch {
+      notice.textContent = 'No se pudo completar la invitación. Inténtalo de nuevo.';
+    } finally {
+      send.disabled = false;
+    }
+  });
+  const hint = document.createElement('small');
+  hint.textContent = 'Si cambias el correo, se sustituye el acceso anterior.';
+  form.append(label, hint, send, notice);
+  return form;
+}
+
 function showAlbum(album, client) {
   const card = document.createElement('details');
   card.className = 'card-copy album-card';
@@ -132,7 +175,7 @@ function showAlbum(album, client) {
     view.className = 'button';
     view.textContent = 'Ver este álbum';
     view.href = './album/?id=' + encodeURIComponent(album.id);
-    actions.append(view, coverEditor(album, client));
+    actions.append(view, coverEditor(album, client), clientInvitation(album, client));
   }
   if (!album.deleting_at && Date.parse(album.guests_until) > Date.now()) {
     const invite = document.createElement('button');
@@ -186,7 +229,7 @@ async function start() {
       status.textContent = '';
       return;
     }
-    const { data, error } = await client.from('albums').select('*').order('created_at', { ascending: false });
+    const { data, error } = await client.from('albums').select('*').eq('owner_id', owner.id).order('created_at', { ascending: false });
     if (currentRevision !== revision) return;
     if (error) {
       status.textContent = 'No se pudieron consultar tus álbumes. Recarga para reintentar.';
@@ -237,7 +280,8 @@ async function start() {
     if (!owner) return;
     const ownerId = owner.id;
     const button = create.querySelector('button');
-    const { title, date, description, closes } = create.elements;
+    const { title, date, description, closes, clientEmail } = create.elements;
+    const email = clientEmail.value.trim();
     const closeDate = new Date(closes.value);
     if (!title.value.trim() || !(closeDate.getTime() > Date.now())) {
       status.textContent = 'Escribe un nombre y elige una fecha de cierre futura.';
@@ -272,16 +316,24 @@ async function start() {
       const card = showAlbum(data, client);
       card.open = true;
       albums.prepend(card);
-      status.textContent = 'Álbum guardado.';
+      let savedMessage = 'Álbum guardado.';
       if (cover) {
         status.textContent = 'Álbum guardado. Subiendo portada…';
         try {
           await saveCover(client, data.id, cover);
-          if (owner?.id === ownerId) status.textContent = 'Álbum y portada guardados.';
+          savedMessage = 'Álbum y portada guardados.';
         } catch {
-          if (owner?.id === ownerId) {
-            status.textContent = 'El álbum se guardó. Puedes reintentar la imagen con Cambiar portada.';
-          }
+          savedMessage = 'El álbum se guardó. Puedes reintentar la imagen con Cambiar portada.';
+        }
+      }
+      if (owner?.id !== ownerId) return;
+      status.textContent = savedMessage;
+      if (email) {
+        try {
+          const outcome = await inviteClient(client, data.id, email);
+          if (owner?.id === ownerId) status.textContent = savedMessage + ' ' + outcome;
+        } catch {
+          if (owner?.id === ownerId) status.textContent = savedMessage + ' Puedes reintentar el envío desde Invitar al cliente.';
         }
       }
     } catch {

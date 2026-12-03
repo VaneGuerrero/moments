@@ -1,3 +1,4 @@
+import { customerStorageKey } from '../client-auth.js';
 import { readCover } from '../cover.js';
 import { createMomentsClient } from '../supabase-client.js';
 
@@ -77,12 +78,17 @@ function photoCard(photo, file, index) {
 }
 
 async function start() {
-  const id = new URLSearchParams(location.search).get('id');
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  const customerView = params.get('cliente') === '1';
+  if (customerView) {
+    for (const link of document.querySelectorAll('header a')) link.href = '../cliente.html';
+  }
   if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
     status.textContent = 'Selecciona un álbum desde Mis álbumes.';
     return;
   }
-  const client = createMomentsClient('moments-organizer-session');
+  const client = createMomentsClient(customerView ? customerStorageKey : 'moments-organizer-session');
   const { data: { session }, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
   if (!session) {

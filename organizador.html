@@ -30,6 +30,9 @@
           <label>Nombre del álbum<input name="title" maxlength="100" required></label>
           <label>Fecha del evento <small>Opcional</small><input type="date" name="date"></label>
           <label>Descripción <small>Opcional</small><textarea name="description" rows="3" maxlength="500"></textarea></label>
+          <label>Correo del cliente <small>Opcional · Recibirá un enlace privado para ver y descargar su álbum.</small>
+            <input name="clientEmail" type="email" autocomplete="email" maxlength="254" placeholder="cliente@ejemplo.com">
+          </label>
           <label>Imagen de portada <small>Opcional · JPG, PNG o WebP hasta 15 MB</small>
             <input type="file" id="cover-input" name="cover" accept="image/jpeg,image/png,image/webp">
           </label>

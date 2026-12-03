@@ -29,3 +29,11 @@ Aplica `migrations/202612030003_album_covers.sql` después de la migración de i
 ## Eliminación manual de álbumes
 
 Aplica `migrations/202612030004_delete_albums.sql` después de la migración de portadas. En **Organizador → Mis álbumes**, abre un álbum y elige **Eliminar álbum**. Tras confirmar, Moments revoca el enlace de invitados, elimina los objetos mediante Supabase Storage y borra los metadatos cuando se confirma que el álbum ya no tiene archivos. Si la operación se interrumpe, **Continuar eliminación** vuelve a buscar los archivos pendientes. El borrado manual es permanente.
+
+## Invitación privada al cliente
+
+1. Ejecuta `migrations/202612030005_client_invitations.sql` después de la migración de eliminación. Los usuarios verificados existentes quedan habilitados para organizar eventos. Cada nuevo cliente solo obtiene acceso a los álbumes asignados a su correo.
+2. En **Authentication → URL Configuration → Redirect URLs**, añade `https://vaneguerrero.github.io/moments/cliente.html`.
+3. Para enviar a clientes externos, configura un proveedor SMTP en **Authentication → Emails → SMTP Settings**. El servicio de correo predeterminado de Supabase solo entrega a direcciones autorizadas del equipo. Las credenciales SMTP quedan en Supabase.
+4. En **Crear álbum**, puedes añadir un correo y pulsar **Guardar e invitar**. Para un álbum existente, abre su tarjeta y usa **Invitar al cliente**. Cada álbum tiene un solo correo asignado. El nuevo correo sustituye al anterior.
+5. [Cliente](https://vaneguerrero.github.io/moments/cliente.html) recibe un enlace de acceso de Supabase. Con el correo verificado, puede ver y descargar fotos durante el evento y hasta 30 días después del cierre para invitados.

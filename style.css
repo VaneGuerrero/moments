@@ -81,3 +81,6 @@ dialog img { width: 100%; display: block; max-height: 68vh; object-fit: contain;
 
 .secondary.danger { color: #8a3029; border-color: #dfbbb6; }
 .album-delete-status { margin: 0; }
+
+.client-invite { margin-top: .2rem; width: 100%; gap: .45rem; }
+.client-invite button { justify-self: start; }
