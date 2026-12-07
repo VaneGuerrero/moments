@@ -1,3 +1,4 @@
+import { createPhotoViewer } from '../photo-viewer.js';
 import { customerStorageKey } from '../client-auth.js';
 import { readCover } from '../cover.js';
 import { createMomentsClient } from '../supabase-client.js';
@@ -10,8 +11,7 @@ const zipReady = byId('zip-ready');
 const more = byId('more');
 const gallery = byId('gallery');
 const viewer = byId('viewer');
-const preview = viewer.querySelector('img');
-const previewDownload = byId('download-preview');
+const photoViewer = createPhotoViewer(viewer);
 const pageSize = 12;
 const maxZipBytes = 250 * 1024 * 1024;
 const urls = new Set();
@@ -32,39 +32,24 @@ function remember(blob) {
   return url;
 }
 
-function openPhoto(url, name, alt) {
-  preview.src = url;
-  preview.alt = alt;
-  downloadLink(previewDownload, url, name);
-  viewer.showModal();
-}
-
-viewer.addEventListener('close', () => {
-  preview.removeAttribute('src');
-  previewDownload.removeAttribute('href');
-});
-
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   for (const url of urls) URL.revokeObjectURL(url);
 });
 
-function photoCard(photo, file, index) {
+function photoCard({ url, name }, index, openPhoto) {
   const tile = document.createElement('article');
   tile.className = 'tile';
   const button = document.createElement('button');
   button.className = 'image-button';
   button.type = 'button';
-  const alt = 'Foto ' + (index + 1) + ' del álbum';
   button.setAttribute('aria-label', 'Ampliar foto ' + (index + 1));
   const image = document.createElement('img');
-  const url = remember(file);
-  const name = filename(photo.original_name, 'foto-' + (index + 1));
   image.src = url;
   image.alt = '';
   image.loading = 'lazy';
   button.append(image);
-  button.addEventListener('click', () => openPhoto(url, name, alt));
+  button.addEventListener('click', openPhoto);
   const actions = document.createElement('div');
   actions.className = 'photo-card-actions';
   const download = document.createElement('a');
@@ -156,22 +141,42 @@ async function start() {
   }
   checkDeadline();
 
+  const downloaded = new Map();
+
+  async function loadPhoto(index) {
+    const photo = photos[index];
+    const cached = downloaded.get(photo.object_path);
+    if (cached) return cached;
+    const request = (async () => {
+      const { data, error } = await bucket.download(photo.object_path);
+      if (expired || error || !data) throw error ?? new Error('Foto no disponible');
+      return { url: remember(data), name: filename(photo.original_name, 'foto-' + (index + 1)) };
+    })();
+    downloaded.set(photo.object_path, request);
+    try {
+      return await request;
+    } catch (error) {
+      downloaded.delete(photo.object_path);
+      throw error;
+    }
+  }
+
   async function loadPage() {
     if (expired) return;
     more.disabled = true;
     const end = Math.min(next + pageSize, photos.length);
     try {
       while (next < end) {
-        const photo = photos[next];
-        const { data: file, error: downloadError } = await bucket.download(photo.object_path);
+        const index = next;
+        const photo = await loadPhoto(index);
         if (expired) return;
-        if (downloadError || !file) throw downloadError ?? new Error('Foto no disponible');
-        gallery.append(photoCard(photo, file, next));
+        gallery.append(photoCard(photo, index, () => photoViewer.open(index, photos.length, loadPhoto)));
         next++;
       }
       more.textContent = 'Ver más fotos';
       status.textContent = count;
     } catch {
+      if (expired) return;
       more.textContent = 'Reintentar';
       status.textContent = 'Algunas fotos no se pudieron cargar.';
     } finally {

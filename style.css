@@ -84,3 +84,17 @@ dialog img { width: 100%; display: block; max-height: 68vh; object-fit: contain;
 
 .client-invite { margin-top: .2rem; width: 100%; gap: .45rem; }
 .client-invite button { justify-self: start; }
+
+.viewer-stage {
+  display: grid;
+  place-items: center;
+  min-height: min(240px, 42vh);
+  margin-block: .6rem;
+}
+.viewer-stage img { max-height: 60vh; }
+.photo-navigation { flex-wrap: nowrap; gap: .35rem; }
+.photo-navigation > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.photo-navigation button:disabled { cursor: default; }
+@media (max-width: 420px) {
+  .photo-navigation button { padding-inline: .5rem; }
+}

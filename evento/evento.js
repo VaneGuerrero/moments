@@ -1,3 +1,4 @@
+import { createPhotoViewer } from '../photo-viewer.js';
 import { readCover } from '../cover.js';
 import { createMomentsClient } from '../supabase-client.js';
 
@@ -10,7 +11,7 @@ const camera = byId('camera');
 const files = byId('files');
 const photos = byId('photos');
 const viewer = byId('viewer');
-const viewerImage = viewer.querySelector('img');
+const photoViewer = createPhotoViewer(viewer);
 const supported = new Set(['image/jpeg', 'image/png', 'image/webp']);
 let client;
 let bucket;
@@ -156,9 +157,16 @@ function makeTile(photo) {
       enqueueImage(entry);
       return;
     }
-    viewerImage.src = entry.url;
-    viewerImage.alt = 'Foto del álbum';
-    viewer.showModal();
+    const selection = catalog;
+    photoViewer.open(selection.findIndex(item => item.id === photo.id), selection.length, async index => {
+      const item = selection[index];
+      const cached = tiles.get(item.id)?.url;
+      if (cached) return { url: cached };
+      const { data, error } = await bucket.download(item.object_path);
+      if (error || !data) throw error ?? new Error('Foto no disponible');
+      const url = URL.createObjectURL(data);
+      return { url, release: () => URL.revokeObjectURL(url) };
+    });
   });
   tile.append(open);
 
@@ -316,7 +324,6 @@ byId('view-album').addEventListener('click', () => {
   byId('album').scrollIntoView();
   void refreshPhotos();
 });
-viewer.addEventListener('close', () => viewerImage.removeAttribute('src'));
 
 async function start() {
   const token = location.hash.slice(1);

@@ -1,3 +1,4 @@
+import { createPhotoViewer } from '../photo-viewer.js';
 import { getAlbum, saveAlbum, updateAlbum } from '../storage.js?demo';
 import { event } from './event.js';
 
@@ -8,10 +9,8 @@ const camera = byId('camera');
 const files = byId('files');
 const take = byId('take');
 const pick = byId('pick');
-const viewer = byId('viewer');
-const viewerImage = viewer.querySelector('img');
+const viewer = createPhotoViewer(byId('viewer'));
 const photoUrls = [];
-let viewerUrl;
 
 byId('event-title').textContent = event.name;
 byId('event-type').textContent = event.type;
@@ -38,21 +37,15 @@ function render(album) {
     thumbnail.alt = '';
     thumbnail.loading = 'lazy';
     tile.append(thumbnail);
-    tile.addEventListener('click', () => {
-      viewerUrl = file ? URL.createObjectURL(file) : undefined;
-      viewerImage.src = viewerUrl ?? src;
-      viewerImage.alt = alt ?? ('Foto ' + (index + 1) + ' del álbum');
-      viewer.showModal();
-    });
+    tile.addEventListener('click', () => viewer.open(index, images.length, position => {
+      const photo = images[position];
+      if (!photo.file) return { url: photo.src, alt: photo.alt };
+      const url = URL.createObjectURL(photo.file);
+      return { url, release: () => URL.revokeObjectURL(url) };
+    }));
     photos.append(tile);
   });
 }
-
-viewer.addEventListener('close', () => {
-  viewerImage.removeAttribute('src');
-  if (viewerUrl) URL.revokeObjectURL(viewerUrl);
-  viewerUrl = undefined;
-});
 
 const albumReady = getAlbum(event.id).then(async album => {
   if (album) return album;

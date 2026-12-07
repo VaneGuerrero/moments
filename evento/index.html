@@ -41,7 +41,15 @@
   </main>
   <dialog id="viewer" aria-label="Foto ampliada">
     <form method="dialog"><button class="secondary">Cerrar</button></form>
-    <img alt="">
+    <div class="viewer-stage">
+      <img alt="" hidden>
+      <p data-viewer-status role="status"></p>
+    </div>
+    <div class="viewer-actions photo-navigation" role="group" aria-label="Navegar por las fotos">
+      <button class="secondary" type="button" data-viewer-step="-1">Anterior</button>
+      <span data-viewer-position aria-live="polite"></span>
+      <button class="secondary" type="button" data-viewer-step="1">Siguiente</button>
+    </div>
   </dialog>
   <footer>Moments · Álbum compartido</footer>
 </body>
