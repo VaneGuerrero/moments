@@ -15,8 +15,15 @@ const supported = new Set(['image/jpeg', 'image/png', 'image/webp']);
 let client;
 let bucket;
 let album;
-let last;
-let loading = false;
+const pageSize = 30;
+const tiles = new Map();
+const imageQueue = [];
+const removed = new Set();
+let imageDownloads = 0;
+let galleryRevision = 0;
+let catalog = [];
+let catalogComplete = false;
+let visibleLimit = pageSize;
 let busy = false;
 let expiration;
 let coverUrl;
@@ -27,6 +34,7 @@ function clearCover() {
   URL.revokeObjectURL(coverUrl);
   coverUrl = undefined;
   eventCover.style.removeProperty('--event-cover');
+  eventCover.classList.remove('has-cover');
 }
 
 async function showCover(id) {
@@ -34,24 +42,37 @@ async function showCover(id) {
   if (!file || album?.id !== id) return;
   coverUrl = URL.createObjectURL(file);
   eventCover.style.setProperty('--event-cover', 'url("' + coverUrl + '")');
+  eventCover.classList.add('has-cover');
 }
 
 function updateCount() {
-  const count = photos.childElementCount;
-  byId('empty').hidden = count > 0;
-  byId('count').textContent = count === 1 ? '1 foto' : count + ' fotos';
+  const count = catalog.length;
+  byId('empty').hidden = !catalogComplete || count > 0;
+  byId('count').textContent = catalogComplete
+    ? (count === 1 ? '1 foto' : count + ' fotos')
+    : (count ? count + ' fotos encontradas · contando…' : 'Contando fotos…');
+  more.hidden = count <= visibleLimit;
+}
+
+function discardTile(entry) {
+  observer?.unobserve(entry.tile);
+  if (entry.url) URL.revokeObjectURL(entry.url);
+  tiles.delete(entry.photo.id);
+  entry.tile.remove();
 }
 
 function closeAlbum() {
   clearCover();
   if (viewer.open) viewer.close();
-  for (const image of photos.querySelectorAll('img')) URL.revokeObjectURL(image.src);
-  photos.replaceChildren();
+  album = null;
+  galleryRevision++;
+  for (const entry of tiles.values()) discardTile(entry);
+  catalog = [];
+  imageQueue.length = 0;
   byId('count').textContent = '';
   byId('empty').hidden = true;
   more.hidden = true;
   take.disabled = pick.disabled = true;
-  album = null;
   status.textContent = 'El enlace del álbum ha caducado o ya no está disponible.';
 }
 
@@ -66,20 +87,76 @@ async function release(id) {
   return client.rpc('moments_release_photo', { target_photo: id });
 }
 
-function makeTile(photo, url) {
+const observer = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver(records => {
+      for (const record of records) {
+        if (!record.isIntersecting) continue;
+        observer.unobserve(record.target);
+        const entry = tiles.get(record.target.dataset.photoId);
+        if (entry) enqueueImage(entry);
+      }
+    }, { rootMargin: '250px' })
+  : null;
+
+function enqueueImage(entry) {
+  if (entry.url || entry.queued) return;
+  entry.queued = true;
+  imageQueue.push(entry);
+  pumpImages();
+}
+
+function pumpImages() {
+  while (album && imageDownloads < 3 && imageQueue.length) {
+    const entry = imageQueue.shift();
+    if (tiles.get(entry.photo.id) !== entry) continue;
+    imageDownloads++;
+    void loadImage(entry).finally(() => {
+      entry.queued = false;
+      imageDownloads--;
+      pumpImages();
+    });
+  }
+}
+
+async function loadImage(entry) {
+  try {
+    const { data, error } = await bucket.download(entry.photo.object_path);
+    if (tiles.get(entry.photo.id) !== entry) return;
+    if (error || !data) throw error ?? new Error('Foto no disponible');
+    entry.url = URL.createObjectURL(data);
+    entry.image.src = entry.url;
+    entry.open.replaceChildren(entry.image);
+    entry.open.setAttribute('aria-label', 'Ampliar foto');
+    entry.open.disabled = false;
+  } catch {
+    if (tiles.get(entry.photo.id) !== entry) return;
+    entry.open.textContent = 'Reintentar foto';
+    entry.open.setAttribute('aria-label', 'Reintentar cargar foto');
+    entry.open.disabled = false;
+  }
+}
+
+function makeTile(photo) {
   const tile = document.createElement('article');
   tile.className = 'tile';
+  tile.dataset.photoId = photo.id;
   const open = document.createElement('button');
   open.className = 'image-button';
   open.type = 'button';
-  open.setAttribute('aria-label', 'Ampliar foto');
+  open.disabled = true;
+  open.setAttribute('aria-label', 'Cargando foto');
   const img = document.createElement('img');
-  img.src = url;
   img.alt = '';
-  img.loading = 'lazy';
-  open.append(img);
+  img.decoding = 'async';
+  const entry = { photo, tile, open, image: img, url: null, queued: false };
   open.addEventListener('click', () => {
-    viewerImage.src = url;
+    if (!entry.url) {
+      open.disabled = true;
+      open.textContent = '';
+      enqueueImage(entry);
+      return;
+    }
+    viewerImage.src = entry.url;
     viewerImage.alt = 'Foto del álbum';
     viewer.showModal();
   });
@@ -99,13 +176,15 @@ function makeTile(photo, url) {
       try {
         const { data, error } = await bucket.remove([photo.object_path]);
         if (error || !data?.length) throw error ?? new Error('Foto no eliminada');
-        tile.remove();
-        URL.revokeObjectURL(url);
-        updateCount();
+        removed.add(photo.id);
+        catalog = catalog.filter(item => item.id !== photo.id);
+        const current = tiles.get(photo.id);
+        if (current) discardTile(current);
+        showVisible();
         await release(photo.id);
-        status.textContent = 'Foto eliminada del álbum.';
+        if (album) status.textContent = 'Foto eliminada del álbum.';
       } catch {
-        status.textContent = 'No se pudo confirmar la eliminación. Actualiza el álbum e inténtalo de nuevo.';
+        if (album) status.textContent = 'No se pudo confirmar la eliminación. Actualiza el álbum e inténtalo de nuevo.';
       } finally {
         remove.disabled = false;
       }
@@ -113,45 +192,56 @@ function makeTile(photo, url) {
     actions.append(remove);
     tile.append(actions);
   }
-  return tile;
+  return entry;
 }
 
-async function loadPhotos(next = false) {
-  if (!album || loading) return;
+function showVisible() {
+  const visible = catalog.slice(0, visibleLimit);
+  const visibleIds = new Set(visible.map(photo => photo.id));
+  for (const entry of tiles.values()) if (!visibleIds.has(entry.photo.id)) discardTile(entry);
+  visible.forEach((photo, index) => {
+    let entry = tiles.get(photo.id);
+    const isNew = !entry;
+    if (isNew) {
+      entry = makeTile(photo);
+      tiles.set(photo.id, entry);
+    }
+    if (photos.children[index] !== entry.tile) photos.insertBefore(entry.tile, photos.children[index] ?? null);
+    if (isNew) {
+      if (observer) observer.observe(entry.tile);
+      else enqueueImage(entry);
+    }
+  });
+  updateCount();
+}
+
+async function refreshPhotos() {
+  if (!album) return;
+  const revision = ++galleryRevision;
   const albumId = album.id;
-  loading = true;
-  more.disabled = true;
+  const collected = [];
+  let cursor;
+  catalogComplete = false;
+  updateCount();
   try {
-    const { data, error } = await client.rpc('moments_gallery', {
-      target_album: albumId,
-      before_photo: next ? last?.created_at : null,
-      before_id: next ? last?.id : null
-    });
-    if (error) throw error;
-    if (album?.id !== albumId) return;
-    if (!next) {
-      for (const image of photos.querySelectorAll('img')) URL.revokeObjectURL(image.src);
-      photos.replaceChildren();
-    }
-    let unavailable = 0;
-    for (const photo of data) {
-      const result = await bucket.download(photo.object_path);
-      if (album?.id !== albumId) return;
-      if (result.error || !result.data) {
-        unavailable++;
-        continue;
-      }
-      photos.append(makeTile(photo, URL.createObjectURL(result.data)));
-    }
-    last = data.at(-1);
-    more.hidden = data.length < 30;
-    updateCount();
-    if (unavailable) status.textContent = 'Algunas fotos no se pudieron mostrar. Actualiza el álbum para reintentar.';
+    do {
+      const { data, error } = await client.rpc('moments_gallery', {
+        target_album: albumId,
+        before_photo: cursor?.created_at ?? null,
+        before_id: cursor?.id ?? null
+      });
+      if (error) throw error;
+      if (revision !== galleryRevision) return;
+      collected.push(...data);
+      catalogComplete = data.length < pageSize;
+      cursor = data.at(-1);
+      catalog = collected.filter(photo => !removed.has(photo.id));
+      showVisible();
+    } while (!catalogComplete);
   } catch {
-    status.textContent = 'No se pudieron cargar las fotos. Actualiza el álbum para reintentar.';
-  } finally {
-    loading = false;
-    more.disabled = false;
+    if (revision !== galleryRevision) return;
+    byId('count').textContent = catalog.length + ' fotos encontradas · total sin confirmar';
+    status.textContent = 'No se pudo actualizar todo el álbum. Pulsa Ver álbum para reintentar.';
   }
 }
 
@@ -166,11 +256,13 @@ async function addPhotos(input) {
   const albumId = album.id;
   take.disabled = pick.disabled = busy = true;
   let saved = 0;
+  let capacity = 0;
   let failed = 0;
-  try {
-    for (const [index, file] of selected.entries()) {
-      if (!album) break;
-      status.textContent = 'Subiendo foto ' + (index + 1) + ' de ' + selected.length + '…';
+  let started = 0;
+
+  async function uploadNext() {
+    while (album?.id === albumId && started < selected.length) {
+      const file = selected[started++];
       let reservation;
       try {
         if (!supported.has(file.type) || !file.size || file.size > 15728640) throw new Error('Formato o tamaño');
@@ -185,17 +277,25 @@ async function addPhotos(input) {
         const result = await bucket.upload(data.object_path, file, { contentType: file.type, upsert: false, cacheControl: '0' });
         if (result.error) throw result.error;
         saved++;
-      } catch {
-        failed++;
-        if (reservation) await release(reservation.id);
+      } catch (error) {
+        if (error?.message?.includes('límite')) capacity++;
+        else failed++;
+        if (reservation) await release(reservation.id).catch(() => {});
       }
+      if (album) status.textContent = 'Procesadas ' + (saved + capacity + failed) + ' de ' + selected.length + ' fotos…';
     }
+  }
+
+  status.textContent = 'Subiendo fotos…';
+  try {
+    await Promise.all([uploadNext(), uploadNext()]);
     if (album) {
       status.textContent = [
         saved ? (saved === 1 ? 'Se añadió 1 foto al álbum.' : 'Se añadieron ' + saved + ' fotos al álbum.') : '',
+        capacity ? 'El álbum alcanzó su límite de fotos o almacenamiento.' : '',
         failed ? 'Algunas fotos no se pudieron subir. Usa JPG, PNG o WebP de hasta 15 MB y comprueba la conexión.' : ''
       ].filter(Boolean).join(' ');
-      await loadPhotos();
+      if (saved) void refreshPhotos();
     }
   } finally {
     busy = false;
@@ -205,13 +305,16 @@ async function addPhotos(input) {
 
 take.addEventListener('click', () => camera.click());
 pick.addEventListener('click', () => files.click());
-more.addEventListener('click', () => void loadPhotos(true));
+more.addEventListener('click', () => {
+  visibleLimit += pageSize;
+  showVisible();
+});
 camera.addEventListener('change', () => void addPhotos(camera));
 files.addEventListener('change', () => void addPhotos(files));
 byId('view-album').addEventListener('click', () => {
   byId('album').focus({ preventScroll: true });
   byId('album').scrollIntoView();
-  void loadPhotos();
+  void refreshPhotos();
 });
 viewer.addEventListener('close', () => viewerImage.removeAttribute('src'));
 
@@ -245,8 +348,9 @@ async function start() {
     ? new Intl.DateTimeFormat('es', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(data.event_date + 'T12:00:00Z'))
     : '';
   checkExpiration();
-  await Promise.all([loadPhotos(), showCover(data.id)]);
   take.disabled = pick.disabled = !album;
+  void refreshPhotos();
+  void showCover(data.id).catch(() => {});
 }
 
 window.addEventListener('pagehide', event => { if (!event.persisted) clearCover(); });

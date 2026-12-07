@@ -1,0 +1,9 @@
+.shared-cover {
+  display: grid;
+  place-items: center;
+  background: #e7ebdf var(--event-cover, none) center 52% / cover no-repeat;
+}
+.shared-cover .brand { font-size: clamp(2.8rem, 8vw, 6rem); color: #364632; }
+.shared-cover.has-cover > .brand { visibility: hidden; }
+#photos .image-button { aspect-ratio: 4 / 3; background: #e7ebdf; }
+#photos .image-button:disabled { opacity: 1; cursor: default; }
