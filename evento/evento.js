@@ -20,6 +20,10 @@ const pageSize = 30;
 const tiles = new Map();
 const imageQueue = [];
 const removed = new Set();
+let likes = new Map();
+let likesAvailable = false;
+let likesRevision = 0;
+const pendingLikes = new Set();
 let imageDownloads = 0;
 let galleryRevision = 0;
 let catalog = [];
@@ -67,6 +71,8 @@ function closeAlbum() {
   if (viewer.open) viewer.close();
   album = null;
   galleryRevision++;
+  likesRevision++;
+  likes.clear();
   for (const entry of tiles.values()) discardTile(entry);
   catalog = [];
   imageQueue.length = 0;
@@ -137,6 +143,53 @@ async function loadImage(entry) {
   }
 }
 
+function updateLikeButton(entry) {
+  const vote = likes.get(entry.photo.id);
+  const liked = vote?.liked ?? false;
+  const count = vote?.like_count ?? 0;
+  const button = entry.likeButton;
+  button.hidden = !likesAvailable;
+  button.disabled = pendingLikes.has(entry.photo.id);
+  button.setAttribute('aria-pressed', String(liked));
+  button.setAttribute('aria-label', 'Me gusta · ' + count);
+  button.textContent = (liked ? '♥ ' : '♡ ') + count;
+}
+
+async function refreshLikes(albumId) {
+  const revision = ++likesRevision;
+  try {
+    const { data, error } = await client.rpc('moments_gallery_likes', { target_album: albumId });
+    if (error || revision !== likesRevision || album?.id !== albumId) return;
+    if (!pendingLikes.size) likes = new Map(data.map(vote => [vote.photo_id, vote]));
+    likesAvailable = true;
+    for (const entry of tiles.values()) updateLikeButton(entry);
+  } catch {
+    // The gallery is still available if reactions could not be loaded.
+  }
+}
+
+async function toggleLike(photoId) {
+  if (!album || pendingLikes.has(photoId)) return;
+  likesRevision++;
+  pendingLikes.add(photoId);
+  updateLikeButton(tiles.get(photoId));
+  try {
+    const { data, error } = await client.rpc('moments_set_photo_like', {
+      target_photo: photoId,
+      wants_like: !(likes.get(photoId)?.liked ?? false)
+    }).single();
+    if (error) throw error;
+    if (album && !removed.has(photoId)) likes.set(photoId, data);
+  } catch {
+    if (album) status.textContent = 'No se pudo guardar tu me gusta. Inténtalo de nuevo.';
+  } finally {
+    pendingLikes.delete(photoId);
+    likesRevision++;
+    const entry = tiles.get(photoId);
+    if (entry) updateLikeButton(entry);
+  }
+}
+
 function makeTile(photo) {
   const tile = document.createElement('article');
   tile.className = 'tile';
@@ -149,7 +202,10 @@ function makeTile(photo) {
   const img = document.createElement('img');
   img.alt = '';
   img.decoding = 'async';
-  const entry = { photo, tile, open, image: img, url: null, queued: false };
+  const likeButton = document.createElement('button');
+  likeButton.type = 'button';
+  likeButton.className = 'secondary like-button';
+  const entry = { photo, tile, open, image: img, likeButton, url: null, queued: false };
   open.addEventListener('click', () => {
     if (!entry.url) {
       open.disabled = true;
@@ -170,9 +226,12 @@ function makeTile(photo) {
   });
   tile.append(open);
 
+  const actions = document.createElement('div');
+  actions.className = 'tile-actions';
+  updateLikeButton(entry);
+  likeButton.addEventListener('click', () => void toggleLike(photo.id));
+  actions.append(likeButton);
   if (photo.is_mine) {
-    const actions = document.createElement('div');
-    actions.className = 'tile-actions';
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'secondary';
@@ -185,6 +244,7 @@ function makeTile(photo) {
         const { data, error } = await bucket.remove([photo.object_path]);
         if (error || !data?.length) throw error ?? new Error('Foto no eliminada');
         removed.add(photo.id);
+        likes.delete(photo.id);
         catalog = catalog.filter(item => item.id !== photo.id);
         const current = tiles.get(photo.id);
         if (current) discardTile(current);
@@ -198,8 +258,8 @@ function makeTile(photo) {
       }
     });
     actions.append(remove);
-    tile.append(actions);
   }
+  tile.append(actions);
   return entry;
 }
 
@@ -227,6 +287,7 @@ async function refreshPhotos() {
   if (!album) return;
   const revision = ++galleryRevision;
   const albumId = album.id;
+  void refreshLikes(albumId);
   const collected = [];
   let cursor;
   catalogComplete = false;

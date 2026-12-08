@@ -37,3 +37,7 @@ Aplica `migrations/202612030004_delete_albums.sql` después de la migración de 
 3. Para enviar a clientes externos, configura un proveedor SMTP en **Authentication → Emails → SMTP Settings**. El servicio de correo predeterminado de Supabase solo entrega a direcciones autorizadas del equipo. Las credenciales SMTP quedan en Supabase.
 4. En **Crear álbum**, puedes añadir un correo y pulsar **Guardar e invitar**. Para un álbum existente, abre su tarjeta y usa **Invitar al cliente**. Cada álbum tiene un solo correo asignado. El nuevo correo sustituye al anterior.
 5. [Cliente](https://vaneguerrero.github.io/moments/cliente.html) recibe un enlace de acceso de Supabase. Con el correo verificado, puede ver y descargar fotos durante el evento y hasta 30 días después del cierre para invitados.
+
+## Me gusta en las fotos
+
+Aplica `migrations/202612030006_photo_likes.sql` y recarga el enlace de invitados. Cada sesión anónima puede dar o quitar un me gusta por foto. Moments guarda y suma las reacciones en Supabase. Pulsa **Ver álbum** o recarga la página para actualizar los totales compartidos.

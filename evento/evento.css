@@ -7,3 +7,14 @@
 .shared-cover.has-cover > .brand { visibility: hidden; }
 #photos .image-button { aspect-ratio: 4 / 3; background: #e7ebdf; }
 #photos .image-button:disabled { opacity: 1; cursor: default; }
+#photos .tile-actions:has(> :only-child[hidden]) { display: none; }
+#photos .like-button {
+  min-width: 3rem;
+  min-height: 2.5rem;
+  font-variant-numeric: tabular-nums;
+}
+#photos .like-button[aria-pressed="true"] {
+  color: #a73249;
+  border-color: #dfb4be;
+  background: #faeef0;
+}
