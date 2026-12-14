@@ -1,3 +1,4 @@
+import { preview, validateMedia, formats, accepted } from '../media.js';
 import { createPhotoViewer } from '../photo-viewer.js';
 import { readCover } from '../cover.js';
 import { createMomentsClient } from '../supabase-client.js';
@@ -9,10 +10,10 @@ const pick = byId('pick');
 const more = byId('more');
 const camera = byId('camera');
 const files = byId('files');
+files.accept = accepted;
 const photos = byId('photos');
 const viewer = byId('viewer');
 const photoViewer = createPhotoViewer(viewer);
-const supported = new Set(['image/jpeg', 'image/png', 'image/webp']);
 let client;
 let bucket;
 let album;
@@ -54,8 +55,8 @@ function updateCount() {
   const count = catalog.length;
   byId('empty').hidden = !catalogComplete || count > 0;
   byId('count').textContent = catalogComplete
-    ? (count === 1 ? '1 foto' : count + ' fotos')
-    : (count ? count + ' fotos encontradas · contando…' : 'Contando fotos…');
+    ? (count === 1 ? '1 archivo' : count + ' archivos')
+    : (count ? count + ' archivos encontrados · contando…' : 'Contando archivos…');
   more.hidden = count <= visibleLimit;
 }
 
@@ -131,14 +132,14 @@ async function loadImage(entry) {
     if (tiles.get(entry.photo.id) !== entry) return;
     if (error || !data) throw error ?? new Error('Foto no disponible');
     entry.url = URL.createObjectURL(data);
-    entry.image.src = entry.url;
-    entry.open.replaceChildren(entry.image);
-    entry.open.setAttribute('aria-label', 'Ampliar foto');
+    entry.video = data.type.startsWith('video/');
+    entry.open.replaceChildren(preview(entry.url, entry.video));
+    entry.open.setAttribute('aria-label', entry.video ? 'Reproducir video' : 'Ampliar foto');
     entry.open.disabled = false;
   } catch {
     if (tiles.get(entry.photo.id) !== entry) return;
-    entry.open.textContent = 'Reintentar foto';
-    entry.open.setAttribute('aria-label', 'Reintentar cargar foto');
+    entry.open.textContent = 'Reintentar archivo';
+    entry.open.setAttribute('aria-label', 'Reintentar cargar archivo');
     entry.open.disabled = false;
   }
 }
@@ -198,14 +199,11 @@ function makeTile(photo) {
   open.className = 'image-button';
   open.type = 'button';
   open.disabled = true;
-  open.setAttribute('aria-label', 'Cargando foto');
-  const img = document.createElement('img');
-  img.alt = '';
-  img.decoding = 'async';
+  open.setAttribute('aria-label', 'Cargando archivo');
   const likeButton = document.createElement('button');
   likeButton.type = 'button';
   likeButton.className = 'secondary like-button';
-  const entry = { photo, tile, open, image: img, likeButton, url: null, queued: false };
+  const entry = { photo, tile, open, likeButton, url: null, queued: false };
   open.addEventListener('click', () => {
     if (!entry.url) {
       open.disabled = true;
@@ -216,12 +214,12 @@ function makeTile(photo) {
     const selection = catalog;
     photoViewer.open(selection.findIndex(item => item.id === photo.id), selection.length, async index => {
       const item = selection[index];
-      const cached = tiles.get(item.id)?.url;
-      if (cached) return { url: cached };
+      const cached = tiles.get(item.id);
+      if (cached?.url) return { url: cached.url, video: cached.video };
       const { data, error } = await bucket.download(item.object_path);
       if (error || !data) throw error ?? new Error('Foto no disponible');
       const url = URL.createObjectURL(data);
-      return { url, release: () => URL.revokeObjectURL(url) };
+      return { url, video: data.type.startsWith('video/'), release: () => URL.revokeObjectURL(url) };
     });
   });
   tile.append(open);
@@ -235,14 +233,14 @@ function makeTile(photo) {
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'secondary';
-    remove.textContent = 'Eliminar foto';
+    remove.textContent = 'Eliminar archivo';
     remove.addEventListener('click', async () => {
-      if (!confirm('¿Eliminar esta foto del álbum compartido?')) return;
+      if (!confirm('¿Eliminar este archivo del álbum compartido?')) return;
       remove.disabled = true;
-      status.textContent = 'Eliminando foto…';
+      status.textContent = 'Eliminando archivo…';
       try {
         const { data, error } = await bucket.remove([photo.object_path]);
-        if (error || !data?.length) throw error ?? new Error('Foto no eliminada');
+        if (error || !data?.length) throw error ?? new Error('Archivo no eliminado');
         removed.add(photo.id);
         likes.delete(photo.id);
         catalog = catalog.filter(item => item.id !== photo.id);
@@ -250,7 +248,7 @@ function makeTile(photo) {
         if (current) discardTile(current);
         showVisible();
         await release(photo.id);
-        if (album) status.textContent = 'Foto eliminada del álbum.';
+        if (album) status.textContent = 'Archivo eliminado del álbum.';
       } catch {
         if (album) status.textContent = 'No se pudo confirmar la eliminación. Actualiza el álbum e inténtalo de nuevo.';
       } finally {
@@ -309,7 +307,7 @@ async function refreshPhotos() {
     } while (!catalogComplete);
   } catch {
     if (revision !== galleryRevision) return;
-    byId('count').textContent = catalog.length + ' fotos encontradas · total sin confirmar';
+    byId('count').textContent = catalog.length + ' archivos encontrados · total sin confirmar';
     status.textContent = 'No se pudo actualizar todo el álbum. Pulsa Ver álbum para reintentar.';
   }
 }
@@ -319,7 +317,7 @@ async function addPhotos(input) {
   input.value = '';
   if (!album || !selected.length || busy) return;
   if (selected.length > 10) {
-    status.textContent = 'Elige hasta 10 fotos por vez.';
+    status.textContent = 'Elige hasta 10 archivos por vez.';
     return;
   }
   const albumId = album.id;
@@ -331,12 +329,10 @@ async function addPhotos(input) {
 
   async function uploadNext() {
     while (album?.id === albumId && started < selected.length) {
-      const file = selected[started++];
+      const original = selected[started++];
       let reservation;
       try {
-        if (!supported.has(file.type) || !file.size || file.size > 15728640) throw new Error('Formato o tamaño');
-        const bitmap = await createImageBitmap(file);
-        bitmap.close();
+        const file = await validateMedia(original);
         const { data, error } = await client.rpc('moments_reserve_photo', {
           target_album: albumId, filename: Array.from(file.name || 'foto').slice(0, 255).join(''),
           photo_type: file.type, photo_bytes: file.size
@@ -351,18 +347,18 @@ async function addPhotos(input) {
         else failed++;
         if (reservation) await release(reservation.id).catch(() => {});
       }
-      if (album) status.textContent = 'Procesadas ' + (saved + capacity + failed) + ' de ' + selected.length + ' fotos…';
+      if (album) status.textContent = 'Procesados ' + (saved + capacity + failed) + ' de ' + selected.length + ' archivos…';
     }
   }
 
-  status.textContent = 'Subiendo fotos…';
+  status.textContent = 'Subiendo archivos…';
   try {
     await Promise.all([uploadNext(), uploadNext()]);
     if (album) {
       status.textContent = [
-        saved ? (saved === 1 ? 'Se añadió 1 foto al álbum.' : 'Se añadieron ' + saved + ' fotos al álbum.') : '',
-        capacity ? 'El álbum alcanzó su límite de fotos o almacenamiento.' : '',
-        failed ? 'Algunas fotos no se pudieron subir. Usa JPG, PNG o WebP de hasta 15 MB y comprueba la conexión.' : ''
+        saved ? (saved === 1 ? 'Se añadió 1 archivo al álbum.' : 'Se añadieron ' + saved + ' archivos al álbum.') : '',
+        capacity ? 'El álbum alcanzó su límite de archivos o almacenamiento.' : '',
+        failed ? 'Algunos archivos no se pudieron subir. Comprueba la conexión. ' + formats : ''
       ].filter(Boolean).join(' ');
       if (saved) void refreshPhotos();
     }

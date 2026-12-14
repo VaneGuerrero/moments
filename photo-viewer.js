@@ -1,5 +1,11 @@
 export function createPhotoViewer(dialog) {
   const image = dialog.querySelector('img');
+  const video = document.createElement('video');
+  video.controls = video.playsInline = video.hidden = true;
+  image.after(video);
+  video.addEventListener('error', () => {
+    if (!video.hidden) status.textContent = 'Este navegador no puede reproducir el video. Prueba en otro dispositivo.';
+  });
   const previous = dialog.querySelector('[data-viewer-step="-1"]');
   const next = dialog.querySelector('[data-viewer-step="1"]');
   const position = dialog.querySelector('[data-viewer-position]');
@@ -10,6 +16,12 @@ export function createPhotoViewer(dialog) {
   let currentPhoto;
 
   function clearPhoto() {
+    if (!video.hidden) {
+      video.pause();
+      video.hidden = true;
+      video.removeAttribute('src');
+      video.load();
+    }
     image.removeAttribute('src');
     image.hidden = true;
     if (download) {
@@ -28,7 +40,7 @@ export function createPhotoViewer(dialog) {
     next.disabled = index === session.count - 1;
     position.textContent = (index + 1) + ' / ' + session.count;
     clearPhoto();
-    status.textContent = 'Cargando foto…';
+    status.textContent = 'Cargando archivo…';
     try {
       const photo = await session.load(index);
       if (currentRevision !== revision || !dialog.open) {
@@ -36,9 +48,14 @@ export function createPhotoViewer(dialog) {
         return;
       }
       currentPhoto = photo;
-      image.src = photo.url;
-      image.alt = photo.alt ?? ('Foto ' + (index + 1) + ' del álbum');
-      image.hidden = false;
+      if (photo.video) {
+        video.hidden = false;
+        video.src = photo.url;
+      } else {
+        image.src = photo.url;
+        image.alt = photo.alt ?? ('Foto ' + (index + 1) + ' del álbum');
+        image.hidden = false;
+      }
       if (download && photo.name) {
         download.href = photo.url;
         download.download = photo.name;
@@ -47,7 +64,7 @@ export function createPhotoViewer(dialog) {
       status.textContent = '';
     } catch {
       if (currentRevision === revision && dialog.open) {
-        status.textContent = 'No se pudo cargar esta foto.';
+        status.textContent = 'No se pudo cargar este archivo.';
       }
     }
   }
@@ -59,6 +76,7 @@ export function createPhotoViewer(dialog) {
   previous.addEventListener('click', () => move(-1));
   next.addEventListener('click', () => move(1));
   dialog.addEventListener('keydown', event => {
+    if (event.target === video) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
     move(event.key === 'ArrowLeft' ? -1 : 1);

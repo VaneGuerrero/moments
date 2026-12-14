@@ -83,7 +83,7 @@ function albumDeleteButton(album, client, card) {
   notice.setAttribute('role', 'status');
   if (album.deleting_at) notice.textContent = 'El enlace de invitados está cerrado. La eliminación aún no ha terminado.';
   remove.addEventListener('click', async () => {
-    if (!confirm('¿Eliminar «' + album.title + '»? Se borrarán la portada y todas las fotos del álbum. Esta acción es permanente.')) return;
+    if (!confirm('¿Eliminar «' + album.title + '»? Se borrarán la portada y todas las fotos y los videos del álbum. Esta acción es permanente.')) return;
     remove.disabled = true;
     notice.textContent = 'Eliminando álbum…';
     try {
@@ -351,3 +351,4 @@ async function start() {
 start().catch(() => {
   status.textContent = 'No se pudo conectar con Supabase. Recarga para reintentar.';
 });
+

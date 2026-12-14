@@ -1,16 +1,13 @@
+import { createPhotoViewer } from './photo-viewer.js';
+import { preview, validateMedia, formats, accepted } from './media.js';
 import { listAlbums, getAlbum, saveAlbum, updateAlbum } from './storage.js';
 
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#visor');
-const viewerImage = dialog.querySelector('img');
-const accepted = 'image/jpeg,image/png,image/webp';
-const maximumSize = 15 * 1024 * 1024;
+const viewer = createPhotoViewer(dialog);
 const maximumBatch = 20;
 const urls = [];
 let requestedView = 0;
-let viewerPhotos = [];
-let viewerIndex = 0;
-
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -19,42 +16,10 @@ function element(tag, text, className) {
 }
 
 function photoImage(photo, alt) {
-  const img = element('img');
   const url = URL.createObjectURL(photo.file);
   urls.push(url);
-  img.src = url;
-  img.alt = alt;
-  return img;
+  return preview(url, photo.file.type.startsWith('video/'), alt);
 }
-
-function updateViewer() {
-  const { file } = viewerPhotos[viewerIndex];
-  viewerImage.src = URL.createObjectURL(file);
-  viewerImage.alt = file.name;
-  dialog.querySelector('[data-step="-1"]').disabled = viewerIndex === 0;
-  dialog.querySelector('[data-step="1"]').disabled = viewerIndex === viewerPhotos.length - 1;
-}
-
-function moveViewer(step) {
-  const next = viewerIndex + step;
-  if (next < 0 || next >= viewerPhotos.length) return;
-  URL.revokeObjectURL(viewerImage.src);
-  viewerIndex = next;
-  updateViewer();
-}
-
-dialog.querySelectorAll('[data-step]').forEach(button => {
-  button.addEventListener('click', () => moveViewer(Number(button.dataset.step)));
-});
-dialog.addEventListener('keydown', event => {
-  if (event.key === 'ArrowLeft') moveViewer(-1);
-  if (event.key === 'ArrowRight') moveViewer(1);
-});
-dialog.addEventListener('close', () => {
-  URL.revokeObjectURL(viewerImage.src);
-  viewerImage.removeAttribute('src');
-  viewerPhotos = [];
-});
 
 function showAlbums(albums) {
   if (location.hash !== '#locales') {
@@ -86,22 +51,19 @@ function showAlbums(albums) {
 }
 
 function photoCount(album) {
-  return album.photos.length === 1 ? '1 foto' : album.photos.length + ' fotos';
+  return album.photos.length === 1 ? '1 archivo' : album.photos.length + ' archivos';
 }
 
 async function readPhotos(input) {
   const files = Array.from(input.files);
-  if (files.length > maximumBatch) throw new Error('Selecciona hasta 20 fotos por vez.');
+  if (files.length > maximumBatch) throw new Error('Selecciona hasta 20 archivos por vez.');
   const photos = [];
-  for (const file of files) {
-    if (!accepted.split(',').includes(file.type) || file.size > maximumSize) {
-      throw new Error('Usa fotos JPG, PNG o WebP de hasta 15 MB cada una.');
-    }
+  for (const original of files) {
+    let file;
     try {
-      const bitmap = await createImageBitmap(file);
-      bitmap.close();
+      file = await validateMedia(original);
     } catch {
-      throw new Error('Hay una foto que el navegador no puede abrir: ' + file.name);
+      throw new Error('No se pudo abrir ' + original.name + '. ' + formats);
     }
     photos.push({ id: crypto.randomUUID(), file });
   }
@@ -118,7 +80,7 @@ function showForm(album) {
     <label>Nombre del álbum<input name="title" maxlength="100" required placeholder="Ej. Boda de Laura y Carlos"></label>
     <label>Fecha del evento <small>Opcional</small><input type="date" name="date"></label>
     <label>Descripción <small>Opcional</small><textarea name="description" rows="3" maxlength="500"></textarea></label>
-    <label>Añadir fotos <small>JPG, PNG o WebP. Hasta 20 por vez, de 15 MB como máximo.</small>
+    <label>Añadir fotos y videos <small>${formats} Hasta 20 por vez.</small>
       <input type="file" name="photos" accept="${accepted}" multiple></label>
     <div role="status"></div>
     <button type="submit">${album ? 'Guardar cambios' : 'Crear álbum'}</button>
@@ -142,10 +104,10 @@ function showForm(album) {
         await updateAlbum(id, current => ({
           ...current, ...fields,
           photos: [...current.photos, ...added],
-          coverId: current.coverId ?? added[0]?.id
+          coverId: current.coverId ?? added.find(item => item.file.type.startsWith('image/'))?.id
         }));
       } else {
-        await saveAlbum({ id, ...fields, createdAt: Date.now(), photos: added, coverId: added[0]?.id });
+        await saveAlbum({ id, ...fields, createdAt: Date.now(), photos: added, coverId: added.find(item => item.file.type.startsWith('image/'))?.id });
       }
       if (form.isConnected) location.hash = 'album/' + id;
     } catch (error) {
@@ -163,7 +125,7 @@ function showForm(album) {
 function showAlbum(album) {
   const section = element('section', '', 'album');
   const header = element('div', '', 'section-head');
-  const edit = element('a', 'Editar o añadir fotos', 'button');
+  const edit = element('a', 'Editar o añadir fotos y videos', 'button');
   edit.href = '#editar/' + album.id;
   header.append(element('h1', album.title), edit);
   section.append(header);
@@ -180,7 +142,7 @@ function showAlbum(album) {
   }
   section.append(element('p', photoCount(album), 'muted'));
   if (!album.photos.length) {
-    section.append(element('p', 'Añade tus primeras fotos para empezar la galería.', 'empty'));
+    section.append(element('p', 'Añade tus primeras fotos o videos para empezar la galería.', 'empty'));
   }
   const status = element('p');
   status.setAttribute('role', 'status');
@@ -202,30 +164,32 @@ function showAlbum(album) {
   album.photos.forEach((photo, index) => {
     const tile = element('article', '', 'tile');
     const open = element('button', '', 'image-button');
-    open.setAttribute('aria-label', 'Ampliar foto ' + (index + 1));
+    open.setAttribute('aria-label', 'Abrir archivo ' + (index + 1));
     const thumbnail = photoImage(photo, photo.file.name);
     thumbnail.loading = 'lazy';
     open.append(thumbnail);
     open.addEventListener('click', () => {
-      viewerPhotos = album.photos;
-      viewerIndex = index;
-      updateViewer();
-      dialog.showModal();
+      viewer.open(index, album.photos.length, position => {
+        const { file } = album.photos[position];
+        const url = URL.createObjectURL(file);
+        return { url, video: file.type.startsWith('video/'), release: () => URL.revokeObjectURL(url) };
+      });
     });
 
     const actions = element('div', '', 'tile-actions');
     const setCover = element('button', photo.id === album.coverId ? 'Portada actual' : 'Usar de portada', 'secondary');
+    setCover.hidden = photo.file.type.startsWith('video/');
     setCover.disabled = photo.id === album.coverId;
     setCover.addEventListener('click', () => changePhoto(current => (
       current.photos.some(item => item.id === photo.id) ? { ...current, coverId: photo.id } : current
     ), setCover));
     const remove = element('button', 'Quitar', 'secondary');
-    remove.setAttribute('aria-label', 'Quitar foto ' + (index + 1));
+    remove.setAttribute('aria-label', 'Quitar archivo ' + (index + 1));
     remove.addEventListener('click', () => {
-      if (!confirm('¿Quitar esta foto del álbum?')) return;
+      if (!confirm('¿Quitar este archivo del álbum?')) return;
       void changePhoto(current => {
         const photos = current.photos.filter(item => item.id !== photo.id);
-        const coverId = current.coverId === photo.id ? photos[0]?.id : current.coverId;
+        const coverId = current.coverId === photo.id ? photos.find(item => item.file.type.startsWith('image/'))?.id : current.coverId;
         return { ...current, photos, coverId };
       }, remove);
     });

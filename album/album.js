@@ -1,3 +1,4 @@
+import { preview } from '../media.js';
 import { createPhotoViewer } from '../photo-viewer.js';
 import { customerStorageKey } from '../client-auth.js';
 import { readCover } from '../cover.js';
@@ -37,25 +38,21 @@ window.addEventListener('pagehide', event => {
   for (const url of urls) URL.revokeObjectURL(url);
 });
 
-function photoCard({ url, name }, index, openPhoto) {
+function photoCard({ url, name, video }, index, openPhoto) {
   const tile = document.createElement('article');
   tile.className = 'tile';
   const button = document.createElement('button');
   button.className = 'image-button';
   button.type = 'button';
-  button.setAttribute('aria-label', 'Ampliar foto ' + (index + 1));
-  const image = document.createElement('img');
-  image.src = url;
-  image.alt = '';
-  image.loading = 'lazy';
-  button.append(image);
+  button.setAttribute('aria-label', (video ? 'Reproducir video ' : 'Ampliar foto ') + (index + 1));
+  button.append(preview(url, video));
   button.addEventListener('click', openPhoto);
   const actions = document.createElement('div');
   actions.className = 'photo-card-actions';
   const download = document.createElement('a');
   download.className = 'button secondary';
-  download.textContent = 'Descargar foto';
-  download.setAttribute('aria-label', 'Descargar foto ' + (index + 1));
+  download.textContent = 'Descargar archivo';
+  download.setAttribute('aria-label', 'Descargar archivo ' + (index + 1));
   downloadLink(download, url, name);
   actions.append(download);
   tile.append(button, actions);
@@ -115,8 +112,8 @@ async function start() {
   }
   const storedPaths = new Set(objects.data.map(object => id + '/' + object.name));
   const photos = rows.data.filter(photo => storedPaths.has(photo.object_path));
-  const count = photos.length === 1 ? '1 foto' : photos.length + ' fotos';
-  status.textContent = photos.length ? count : 'Todavía no hay fotos en este álbum.';
+  const count = photos.length === 1 ? '1 archivo' : photos.length + ' archivos';
+  status.textContent = photos.length ? count : 'Todavía no hay archivos en este álbum.';
   zipButton.hidden = !photos.length;
   let next = 0;
   let expired = false;
@@ -150,7 +147,7 @@ async function start() {
     const request = (async () => {
       const { data, error } = await bucket.download(photo.object_path);
       if (expired || error || !data) throw error ?? new Error('Foto no disponible');
-      return { url: remember(data), name: filename(photo.original_name, 'foto-' + (index + 1)) };
+      return { url: remember(data), video: data.type.startsWith('video/'), name: filename(photo.original_name, 'foto-' + (index + 1)) };
     })();
     downloaded.set(photo.object_path, request);
     try {
@@ -173,12 +170,12 @@ async function start() {
         gallery.append(photoCard(photo, index, () => photoViewer.open(index, photos.length, loadPhoto)));
         next++;
       }
-      more.textContent = 'Ver más fotos';
+      more.textContent = 'Ver más archivos';
       status.textContent = count;
     } catch {
       if (expired) return;
       more.textContent = 'Reintentar';
-      status.textContent = 'Algunas fotos no se pudieron cargar.';
+      status.textContent = 'Algunos archivos no se pudieron cargar.';
     } finally {
       more.hidden = expired || next >= photos.length;
       more.disabled = false;
@@ -189,7 +186,7 @@ async function start() {
   zipButton.addEventListener('click', async () => {
     if (expired) return;
     if (photos.reduce((bytes, photo) => bytes + photo.size_bytes, 0) > maxZipBytes) {
-      zipStatus.textContent = 'El álbum supera el límite de 250 MB del ZIP en el navegador. Puedes descargar fotos individuales.';
+      zipStatus.textContent = 'El álbum supera el límite de 250 MB del ZIP en el navegador. Puedes descargar archivos individuales.';
       return;
     }
     zipButton.disabled = true;
@@ -208,7 +205,7 @@ async function start() {
       zipStatus.textContent = 'El ZIP está listo para guardar.';
       zipReady.focus();
     } catch {
-      if (!expired) zipStatus.textContent = 'No se pudo preparar el ZIP completo. Actualiza la página o descarga las fotos individualmente.';
+      if (!expired) zipStatus.textContent = 'No se pudo preparar el ZIP completo. Actualiza la página o descarga los archivos individualmente.';
     } finally {
       zipButton.disabled = false;
     }
@@ -228,7 +225,7 @@ async function createZip(photos, bucket, hasExpired) {
   try {
     for (const [index, photo] of photos.entries()) {
       if (hasExpired()) throw new Error('Álbum cerrado');
-      zipStatus.textContent = 'Preparando foto ' + (index + 1) + ' de ' + photos.length + '…';
+      zipStatus.textContent = 'Preparando archivo ' + (index + 1) + ' de ' + photos.length + '…';
       const { data: file, error } = await bucket.download(photo.object_path);
       if (error || !file) throw error ?? new Error('Foto no disponible');
       bytes += file.size;

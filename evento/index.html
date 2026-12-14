@@ -24,9 +24,9 @@
           <button type="button" id="take" disabled>Tomar fotos</button>
           <button class="secondary" type="button" id="view-album">Ver álbum</button>
         </div>
-        <button class="pick-link" type="button" id="pick" disabled>Elegir fotos del dispositivo</button>
+        <button class="pick-link" type="button" id="pick" disabled>Elegir fotos y videos del dispositivo</button>
         <input hidden type="file" id="camera" accept="image/*" capture="environment">
-        <input hidden type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple>
+        <input hidden type="file" id="files" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" multiple>
         <p id="status" role="status"></p>
       </div>
     </section>
@@ -34,18 +34,18 @@
       <div class="section-head">
         <h2 id="album-title">El álbum</h2><p id="count" class="muted"></p>
       </div>
-      <p class="empty" id="empty">Las fotos que compartan los invitados aparecerán aquí.</p>
+      <p class="empty" id="empty">Las fotos y los videos que compartan los invitados aparecerán aquí.</p>
       <div class="grid" id="photos"></div>
-      <button class="secondary" id="more" type="button" hidden>Ver más fotos</button>
+      <button class="secondary" id="more" type="button" hidden>Ver más</button>
     </section>
   </main>
-  <dialog id="viewer" aria-label="Foto ampliada">
+  <dialog id="viewer" aria-label="Visor de fotos y videos">
     <form method="dialog"><button class="secondary">Cerrar</button></form>
     <div class="viewer-stage">
       <img alt="" hidden>
       <p data-viewer-status role="status"></p>
     </div>
-    <div class="viewer-actions photo-navigation" role="group" aria-label="Navegar por las fotos">
+    <div class="viewer-actions photo-navigation" role="group" aria-label="Navegar por el álbum">
       <button class="secondary" type="button" data-viewer-step="-1">Anterior</button>
       <span data-viewer-position aria-live="polite"></span>
       <button class="secondary" type="button" data-viewer-step="1">Siguiente</button>

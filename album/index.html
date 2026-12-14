@@ -30,19 +30,19 @@
     </section>
     <p id="status" role="status">Abriendo álbum…</p>
     <p id="zip-status" role="status"></p>
-    <section id="gallery" aria-label="Fotos del álbum" class="photo-grid"></section>
-    <button id="more" class="secondary" type="button" hidden>Ver más fotos</button>
+    <section id="gallery" aria-label="Fotos y videos del álbum" class="photo-grid"></section>
+    <button id="more" class="secondary" type="button" hidden>Ver más</button>
   </main>
-  <dialog id="viewer" aria-label="Foto ampliada">
+  <dialog id="viewer" aria-label="Visor de fotos y videos">
     <div class="section-head">
       <form method="dialog"><button class="secondary">Cerrar</button></form>
-      <a id="download-preview" class="button">Descargar foto</a>
+      <a id="download-preview" class="button">Descargar archivo</a>
     </div>
     <div class="viewer-stage">
       <img alt="" hidden>
       <p data-viewer-status role="status"></p>
     </div>
-    <div class="viewer-actions photo-navigation" role="group" aria-label="Navegar por las fotos">
+    <div class="viewer-actions photo-navigation" role="group" aria-label="Navegar por el álbum">
       <button class="secondary" type="button" data-viewer-step="-1">Anterior</button>
       <span data-viewer-position aria-live="polite"></span>
       <button class="secondary" type="button" data-viewer-step="1">Siguiente</button>
